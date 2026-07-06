@@ -1,0 +1,48 @@
+# Build and Release Folders
+bin-debug/
+bin-release/
+[Oo]bj/
+[Bb]in/
+
+# Other files and folders
+.settings/
+.idea/
+target/
+
+# Executables
+*.swf
+*.air
+*.ipa
+*.apk
+.classpath
+.project
+*.iml
+*.ini
+*.properties
+*.pyc
+*.pyd
+*.so
+/__pycache__/
+__pycache__/
+*.pyc
+*.pyd
+
+# 数据文件 — 由 parser/splitter 生成，不需要上传
+data/
+**/data/
+
+# 日志
+logs/
+**/logs/
+*.log
+
+# IDE
+.idea/
+.vscode/
+.settings/
+
+# 原始法律文档 (太大)
+original/
+
+# 临时文件
+_doc_*.txt

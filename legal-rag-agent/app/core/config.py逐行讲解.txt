@@ -1,0 +1,895 @@
+================================================================================
+  config.py 逐行深度讲解
+  —— 从"看懂代码"到"理解架构思维"
+================================================================================
+
+  目标读者: 想成为 Agent 架构工程师的开发者
+  前置知识: 写过 Python，用过环境变量
+  学完之后: 理解配置设计背后的 trade-off，能在自己的项目中做出正确决策
+
+================================================================================
+  第 0 章  先建立心智模型
+================================================================================
+
+在逐行读代码之前，先用一个生活类比理解这个文件在做什么：
+
+  你开了一家餐厅。你要告诉厨房：
+    - 今天用哪台烤箱（IP 地址）         → .env
+    - 烤牛排的温度和时间是多少（工艺）    → app.yaml
+    - 烤箱说明书长什么样（结构定义）      → config.py
+
+  客人不会直接翻烤箱说明书——客人只点菜。
+  代码不会直接读 .env——代码只调 settings.xxx。
+
+  config.py 就是"把烤箱说明书翻译成厨房通用的工作语言"的那份文件。
+
+  整个文件只做一件事：让 200 行分散的配置信息，变成代码里两个对象——
+
+      settings     ← 从 .env 来的（密钥、连接地址、运行环境）
+      yaml_config  ← 从 app.yaml 来的（Prompt、检索策略、文档规则）
+
+  任何模块只要 import 这两个对象，IDE 自动补全，类型自动校验。
+
+================================================================================
+  第 1 章  文件头部 (第 1-23 行)
+================================================================================
+
+第 1-8 行: 模块文档字符串
+─────────────────────────
+  """
+  全局配置管理。
+
+  三份配置文件的分工：
+    .env      → 密钥、连接地址（随部署环境变化，不入 Git）
+    config/app.yaml → 业务逻辑（prompt模板、检索策略、ES映射），可热更新
+    config.py → 代码常量 + 加载器，把上面两份文件的内容变成类型安全的 Python 对象
+  """
+
+  【架构思维】
+  文档字符串放在文件最顶部，写清楚这个模块的"单一职责"。
+  为什么要写三行说明而不是一行？因为下一个接手的人（包括三个月后的你）
+  不一定记得三份配置文件的区别。好的 docstring 回答三个问题：
+    - 这个模块干什么？
+    - 涉及哪些外部文件？
+    - 各文件的分工边界在哪？
+
+
+第 10 行: from __future__ import annotations
+────────────────────────────────────────────
+  【知识点】
+  Python 3.7+ 引入的特性。加上这一行后，所有类型注解会被"延迟求值"。
+
+  【为什么需要？】
+  假设你有两个类互相引用：
+
+    class A:
+        def foo(self) -> B: ...   # B 还没定义！会报错
+
+    class B:
+        def bar(self) -> A: ...
+
+  加上 `from __future__ import annotations` 后，Python 不会在定义时检查类型，
+  而是把注解当成字符串存起来，等到真正用到时才解析。
+
+  【在本文件中的作用】
+  虽然本文件没有循环引用，但是：
+    1. 这是 Python 现代项目的事实标准（PEP 563）
+    2. 让 import 更快（不需要在加载时解析所有类型）
+    3. 为未来可能的循环引用留下退路
+
+  【架构思维】
+  一个成熟的 Python 项目，这个 import 应该出现在每个文件的顶部。
+  成本为零（一行代码），收益是类型系统不再限制你的设计。
+
+
+第 12 行: import yaml
+─────────────────────
+  读取 config/app.yaml。只在最后的 load_yaml_config() 函数中用到。
+
+  【为什么不用 json？】
+  YAML 支持注释（#），支持多行字符串（|），支持锚点引用（& <<）。
+  Prompt 模板里大量多行文本，JSON 的 escaping 非常痛苦：
+
+    # YAML — 一目了然
+    system: |
+      你是专业法律顾问。
+      请基于法条回答。
+
+    # JSON — 每一个换行都要 \n，引号要转义
+    {"system": "你是专业法律顾问。\n请基于法条回答。"}
+
+  【如果你不需要 YAML 特性，JSON 可以吗？】
+  可以。12-Factor App 推荐环境变量，但没说不能有配置文件。
+  选择 YAML 的唯一理由是：Prompt 模板是长文本，YAML 的多行语法最自然。
+
+
+第 14 行: from pathlib import Path
+───────────────────────────────────
+  Python 3.4+ 的标准库。替代 os.path 的面向对象文件路径操作。
+
+  【为什么不用 os.path？】
+    os.path.join(a, b, c)        # 函数式，嵌套多了可读性差
+    Path(a) / b / c              # 面向对象，运算符重载，直观
+
+  【架构思维】
+  用 Path 而不是字符串表示文件路径，是一个"类型安全"的编程习惯。
+  如果一个函数接受 `Path` 类型参数，你就知道它处理的是文件系统路径，
+  而不是一个普通的随机字符串。
+
+
+第 15 行: from typing import Any, Optional
+──────────────────────────────────────────
+  Any:  任意类型。当你不确定数据结构时使用（比如 YAML 中用户自定义的检索参数）
+  Optional: str | None 的旧式写法。Python 3.10+ 可以直接写 str | None。
+
+
+第 17 行: from pydantic import BaseModel, Field
+────────────────────────────────────────────────
+  【关键概念】这是整个配置系统的核心依赖。
+
+  BaseModel:
+    Pydantic 的数据模型基类。你定义一个类，继承它，声明字段和类型，
+    Pydantic 自动提供：
+      1. 类型校验 — 声明 port: int，传 "abc" 进去会直接报错
+      2. 默认值    — 声明 host: str = "localhost"，不传就用默认值
+      3. 数据转换  — 传 port: "5432"（字符串），自动转成 5432（整数）
+      4. 嵌套模型  — 一个模型可以包含另一个模型
+
+  Field:
+    当默认值需要特殊处理时使用。比如 default_factory（每次创建新实例，
+    避免可变默认值的陷阱），或者添加描述、校验规则。
+
+
+第 18 行: from pydantic_settings import BaseSettings, SettingsConfigDict
+─────────────────────────────────────────────────────────────────────────
+  【关键概念】这是"配置自动加载"的核心。
+
+  BaseSettings (继承自 BaseModel):
+    比 BaseModel 多了一个能力：自动从环境变量 / .env 文件读取配置。
+    不需要手动写 os.getenv()。
+
+  SettingsConfigDict:
+    配置"配置类"的行为。比如说：
+      - .env 文件在哪里
+      - 字段名匹配规则（大小写敏感/不敏感）
+      - 嵌套字段的分隔符（ES__HOST 还是 ES.HOST）
+
+
+第 21-22 行: 项目路径常量
+──────────────────────────
+  PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+  CONFIG_DIR = PROJECT_ROOT / "config"
+
+  逐层拆解 Path(__file__).resolve().parent.parent.parent：
+
+    __file__              → app/core/config.py
+    .resolve()            → C:\Users\...\legal-rag-agent\app\core\config.py
+    .parent               → app/core/
+    .parent.parent         → app/
+    .parent.parent.parent  → legal-rag-agent/     ← 项目根目录
+
+  【架构思维：为什么用相对路径算而不是硬编码？】
+  硬编码 "C:\Users\24967\..." 换了电脑就崩。
+  用 __file__ 算，代码跑到任何环境都能自动定位项目根目录。
+
+  【架构思维：为什么定义为模块级常量？】
+  这两个值在整个项目中被反复使用（读取 .env、读取数据文件、写日志）。
+  定义为模块级常量 → 只算一次 → 全局共享 → 改一处全项目生效。
+
+
+================================================================================
+  第 2 章  嵌套配置类 (第 29-128 行)
+================================================================================
+
+在逐行讲解之前，先理解为什么要有这 8 个类。
+
+【架构问题】假设你有 40 个配置项，全部塞进一个 Settings 类：
+
+  class Settings(BaseSettings):
+      app_name: str
+      app_version: str
+      es_host: str
+      es_port: int
+      es_username: str
+      db_host: str
+      db_port: int
+      redis_host: str
+      ... (还有 32 个)
+
+  问题：
+    1. IDE 补全时，40 个字段混在一起，不知道哪个属于哪个服务
+    2. 传给函数时，没办法只传 "ES 相关的配置" —— 只能传整个 Settings
+    3. 单元测试时，只想改 ES 的 host，却要构造一整个 Settings 对象
+
+【架构解法】按"服务边界"拆分为嵌套类：
+
+  Settings
+  ├── app: AppConfig           → 应用自身
+  ├── elasticsearch: ESConfig  → Elasticsearch
+  ├── postgres: PostgresConfig → PostgreSQL
+  ├── redis: RedisConfig       → Redis
+  ├── embedding: EmbeddingConfig → 向量模型
+  ├── llm: LLMConfig           → 大模型
+  ├── retrieval: RetrievalConfig → 检索参数
+  └── security: SecurityConfig → 安全
+
+  好处：
+    1. IDE 点 settings. → 看到 8 个分组 → 选一个 → 看到该组的字段
+    2. 传给函数：def connect(es: ESConfig) → 类型安全，依赖清晰
+    3. 测试时只构造需要的子类：ESConfig(host="test-es:9200")
+
+下面逐个看这 8 个类。
+
+
+----------------------------------------------------------------------
+第 29-38 行: AppConfig — 应用自身配置
+----------------------------------------------------------------------
+
+  class AppConfig(BaseSettings):
+      name: str = "legal-rag-agent"
+      version: str = "0.1.0"
+      debug: bool = False
+      environment: str = "development"
+      host: str = "0.0.0.0"
+      port: int = 8000
+      log_level: str = "INFO"
+      cors_origins: list[str] = Field(default=["http://localhost:3000"])
+
+  【每一行在说什么】
+
+  class AppConfig(BaseSettings):
+    定义一个叫 AppConfig 的配置类，继承 BaseSettings。
+    继承 BaseSettings 意味着：这个类的每个字段都可以从环境变量读取。
+
+  name: str = "legal-rag-agent"
+    str:     声明类型。如果 .env 里传了数字 123，Pydantic 会尝试转成字符串 "123"。
+             如果转不了（比如传了个嵌套 dict），加载时直接报错，不会默默出 bug。
+    = "...": 默认值。如果 .env 里没写 APP__NAME，就用这个。
+    APP__NAME: 环境变量名来自"类名__字段名"，详见后面的 SettingsConfigDict 说明。
+
+  debug: bool = False
+    为什么 debug 是 bool 类型？
+    因为 .env 里只能写字符串 "true" / "false" / "1" / "0"，
+    Pydantic 会自动把这些字符串转成 Python 的布尔值 True/False。
+    如果用 os.getenv("DEBUG")，你拿到的是字符串 "true"，还要手动 bool()。
+
+  cors_origins: list[str] = Field(default=["http://localhost:3000"])
+    为什么这条用 Field() 而不是直接 = [...]？
+    因为 list 是可变对象。Python 的默认参数是在"定义时"求值的，如果
+    两个 Settings 实例共享同一个默认的 list，一个改了另一个也受影响。
+
+    Field(default_factory=list) 或 Field(default=[...]) 在 Pydantic 中
+    每次创建实例时都会生成新的 list，避免共享引用问题。
+
+    真实 .env 里怎么写 list？
+      APP__CORS_ORIGINS='["http://localhost:3000", "https://app.example.com"]'
+      传 JSON 字符串，Pydantic 自动解析。
+
+  【架构思维：为什么 environment 只有三个值却不用 Enum？】
+  当前是自由字符串。如果你的代码里有 if env == "produotion"（拼写错误），
+  Enum 能在加载时就报错。后期优化时可以考虑改成：
+
+    from enum import Enum
+    class Environment(str, Enum):
+        DEVELOPMENT = "development"
+        STAGING = "staging"
+        PRODUCTION = "production"
+
+
+----------------------------------------------------------------------
+第 41-53 行: ESConfig — Elasticsearch 连接配置
+----------------------------------------------------------------------
+
+  class ESConfig(BaseSettings):
+      host: str = "localhost"
+      port: int = 9200
+      username: str = "elastic"
+      password: str = ""
+      index_name: str = "legal_knowledge_v1"
+      verify_certs: bool = False
+
+      @property
+      def url(self) -> str:
+          return f"http://{self.host}:{self.port}"
+
+  【新知识点: @property】
+
+  @property 把一个方法变成"看起来像属性的调用"：
+
+    es.url     # ← 像属性，不需要加括号
+    而不需要写
+    es.url()   # ← 方法调用
+
+  设计原则：如果某个值完全由当前对象的其他字段计算得出，
+  就应该用 @property。调用者不需要知道它是"计算出来的"还是"存储的"。
+
+  @property 的核心价值：封装变化。
+
+  假设你后来升级到 HTTPS：
+    之前: def url(self): return f"http://{host}:{port}"
+    之后: def url(self): return f"https://{host}:{port}"
+
+  调用者 es.url 的代码一行不用改。这就是"封装变化"。
+
+  【index_name 为什么带 v1？】
+  当法律文档更新（新修订版本），你需要创建新索引（legal_knowledge_v2），
+  数据灌入后切换别名。这比原地修改旧索引安全得多——出问题可以秒级回滚到 v1。
+
+  【为什么密码默认是空字符串？】
+  开发环境 ES 可能没有密码（本地 Docker）。生产环境密码必须通过环境变量注入。
+  不能有硬编码的默认密码。
+
+
+----------------------------------------------------------------------
+第 56-72 行: PostgresConfig — PostgreSQL + pgvector
+----------------------------------------------------------------------
+
+  class PostgresConfig(BaseSettings):
+      host: str = "localhost"
+      port: int = 5432
+      database: str = "legal_rag"
+      username: str = "postgres"
+      password: str = ""
+      pool_min_size: int = 5
+      pool_max_size: int = 20
+
+      @property
+      def dsn(self) -> str:
+          return (
+              f"postgresql://{self.username}:{self.password}"
+              f"@{self.host}:{self.port}/{self.database}"
+          )
+
+  【新知识点: DSN (Data Source Name)】
+
+  DSN 是一种"把连接信息编码为一个字符串"的标准格式。
+  asyncpg / psycopg 等驱动接受 DSN 字符串作为连接参数：
+
+    conn = await asyncpg.connect(settings.postgres.dsn)
+    等价于
+    conn = await asyncpg.connect(
+        host=settings.postgres.host,
+        port=settings.postgres.port,
+        user=settings.postgres.username,
+        password=settings.postgres.password,
+        database=settings.postgres.database,
+    )
+
+  用 DSN 的好处：所有连接配置一个参数传完，不会漏。也方便日志打印（记得脱敏密码）。
+
+  【pool_min_size / pool_max_size 是什么？】
+  数据库连接池的参数。连接池 = 预先创建一批连接放着，请求来了直接拿，用完归还。
+
+    pool_min_size=5:  启动时至少创建 5 个连接（保证基本并发）
+    pool_max_size=20: 高峰时最多 20 个连接（防止把数据库压垮）
+
+  为什么不是 1 到 100？
+  - min 太小 → 突发流量时建连延迟
+  - max 太大 → 数据库连接数有限（通常 100），你的应用占太多会影响其他服务
+
+  【架构思维：连接池大小的经验值】
+    并发用户数 × 每个请求平均数据库查询次数 × 单次查询耗时(秒)
+    例如: 20 并发 × 3 次查询 × 0.1s = 6 个连接 → pool_max 设为 10 绰绰有余
+
+
+----------------------------------------------------------------------
+第 75-88 行: RedisConfig — Redis 缓存配置
+----------------------------------------------------------------------
+
+  class RedisConfig(BaseSettings):
+      host: str = "localhost"
+      port: int = 6379
+      db: int = 0
+      password: str = ""
+      cache_ttl: int = 3600
+
+      @property
+      def url(self) -> str:
+          if self.password:
+              return f"redis://:{self.password}@{self.host}:{self.port}/{self.db}"
+          return f"redis://{self.host}:{self.port}/{self.db}"
+
+  【新知识点: cache_ttl】
+
+  TTL = Time To Live（存活时间）。3600 秒 = 1 小时。
+  缓存同一个法律问题的检索结果，1 小时内重复问就直接返回，不重新检索。
+
+  为什么是 1 小时而不是 1 天？
+  - 法律知识库不频繁变化（几个月才更新一次法律），理论上可以更长
+  - 但用户的问题分布是长尾的，大多数问题不会被重复问
+  - 1 小时覆盖了"用户连续追问同一个问题"的场景，足够了
+
+  【架构思维：ttl 应该是配置而不是硬编码】
+  上线后通过监控观察缓存命中率。
+  命中率 < 20% → 延长 ttl
+  命中率 > 80% → ttl 够了，甚至可以考虑缩短以节省内存
+
+
+----------------------------------------------------------------------
+第 91-100 行: EmbeddingConfig — 向量模型配置
+----------------------------------------------------------------------
+
+  class EmbeddingConfig(BaseSettings):
+      model_name: str = "BAAI/bge-m3"
+      device: str = "cpu"
+      batch_size: int = 32
+      normalize: bool = True
+      query_instruction: str = "为这个句子生成表示以用于检索相关文章："
+      doc_instruction: str = "为这段法律文本生成向量表示: "
+
+  【关键知识点: bge-m3 的 instruction prefix】
+
+  bge-m3 是一个"指令微调"的 Embedding 模型。它在训练时学会了：
+    输入带"检索相关文章"前缀 → 输出适合做查询的向量
+    输入带"生成向量表示"前缀 → 输出适合做文档索引的向量
+
+  同一个模型，同一段文本，加不同的指令前缀，出来的向量是不同的。
+  这是 bge-m3 效果好于普通 Embedding 模型的关键原因。
+
+  代码中的用法：
+    query_vec = model.encode([query_instruction + user_question])
+    doc_vec   = model.encode([doc_instruction + legal_text])
+
+  注意：这两个 instruction 文本不同。不要混用！
+
+  【normalize: bool = True】
+  向量归一化 — 把所有向量压缩到单位球面上（长度=1）。
+  归一化后，向量相似度用"点积"就等于"余弦相似度"，计算更快。
+
+  【device: str = "cpu"】
+  CPU 做 Embedding 比较慢，但开发环境没有 GPU 也能跑。
+  production 时在 .env 里改成 cuda。
+
+
+----------------------------------------------------------------------
+第 103-111 行: LLMConfig — 大模型配置
+----------------------------------------------------------------------
+
+  class LLMConfig(BaseSettings):
+      api_key: str = ""
+      api_base: str = "https://api.openai.com/v1"
+      model_name: str = "gpt-4o"
+      temperature: float = 0.1
+      max_tokens: int = 2048
+      timeout: int = 60
+
+  【关键知识点: temperature = 0.1】
+
+  Temperature 控制模型输出的"随机性"：
+    0.0  → 完全确定性，每次都选概率最高的词（适合法律引用）
+    1.0  → 正常创造性（适合写文章）
+    2.0  → 胡说八道（几乎不用）
+
+  法律场景为什么用 0.1 而不是 0.0？
+  - 0.0 有时会让模型陷入"重复循环"（一直输出同一句话）
+  - 0.1 保留一点点随机性，打破循环，但引用的法条内容仍然稳定
+
+  【api_base: 兼容 OpenAI 协议的任意 API】
+
+  OpenAI 的 API 协议成了行业事实标准。很多国产模型（DeepSeek、
+  Qwen、ChatGLM）都兼容这个协议。只需要改 api_base 和 model_name：
+
+    # 用 DeepSeek
+    LLM__API_BASE=https://api.deepseek.com/v1
+    LLM__MODEL_NAME=deepseek-chat
+
+    # 用本地 vLLM
+    LLM__API_BASE=http://localhost:8000/v1
+    LLM__MODEL_NAME=Qwen2.5-7B
+
+  这就是"依赖抽象而不是实现"——你的代码不变，只改变量。
+
+  【timeout: 为什么是 60 秒？】
+  LLM 生成 2048 个 token 大约需要 10-30 秒（取决于模型和负载）。
+  60 秒留了足够余量。如果超时，说明模型服务有问题，应该快速失败
+  并重试，而不是无限等待。
+
+
+----------------------------------------------------------------------
+第 114-121 行: RetrievalConfig — 检索参数
+----------------------------------------------------------------------
+
+  class RetrievalConfig(BaseSettings):
+      top_k: int = 10
+      es_candidates: int = 100
+      pgvector_candidates: int = 100
+      similarity_threshold: float = 0.7
+      rrf_k: int = 60
+
+  【关键概念：粗排 vs 精排（两阶段检索）】
+
+  你的知识库可能有几万条法律条文。每次用户提问时：
+
+  阶段 1 — 粗排（candidates）：
+    从几万条中快速筛选出 100 条。速度优先，精度可以偏低。
+    ES 的 kNN 和 pgvector 的 ANN 都是粗排。
+
+  阶段 2 — 精排（top_k）：
+    从 100 条中选出最相关的 10 条。精度优先，可以用更重的模型。
+    这里会用 RRF 融合 + Cross-Encoder 重排序。
+
+  所以参数配置是：
+    es_candidates=100    → ES 粗排返回 100 条
+    pgvector_candidates=100 → pgvector 粗排返回 100 条
+    top_k=10             → 融合排序后最终保留 10 条
+
+  【RRF (Reciprocal Rank Fusion) 的 k 参数】
+  RRF 是一种"把多个搜索引擎的结果合并成一个排名"的算法。
+  k=60 是一个经验值，越大排名越"平均"（不同搜索引擎之间的差异越小）。
+  k=60 是学术界和工业界广泛接受的默认值，一般不需要调。
+
+
+----------------------------------------------------------------------
+第 124-128 行: SecurityConfig — 安全配置
+----------------------------------------------------------------------
+
+  class SecurityConfig(BaseSettings):
+      api_key: str = ""
+      jwt_secret: str = ""
+      rate_limit_per_minute: int = 60
+
+  api_key vs jwt_secret:
+    - api_key: 静态密钥。服务间调用时，调用方在 HTTP Header 里带上
+      X-API-Key: xxx。适合机器对机器的认证。
+    - jwt_secret: 用户登录后签发 JWT Token 的签名密钥。
+      适合需要登录的 Web 应用场景。
+
+  如果你的系统只做内部使用，api_key 就够了。
+  如果要对外提供 Web 界面，需要 JWT。
+
+  rate_limit_per_minute: 60
+    每分钟最多 60 次请求。防止恶意调用耗尽你的 LLM token 预算。
+    用 Redis 实现（滑动窗口计数器），不消耗数据库连接。
+
+
+================================================================================
+  第 3 章  Settings 聚合类 (第 131-157 行)
+================================================================================
+
+现在是整个文件最关键的部分——把所有小配置类捆绑成一个"总配置"。
+
+  class Settings(BaseSettings):
+      model_config = SettingsConfigDict(
+          env_file=str(PROJECT_ROOT / ".env"),
+          env_file_encoding="utf-8",
+          env_nested_delimiter="__",
+          case_sensitive=False,
+          extra="allow",
+      )
+
+      app: AppConfig = Field(default_factory=AppConfig)
+      elasticsearch: ESConfig = Field(default_factory=ESConfig)
+      postgres: PostgresConfig = Field(default_factory=PostgresConfig)
+      redis: RedisConfig = Field(default_factory=RedisConfig)
+      embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)
+      llm: LLMConfig = Field(default_factory=LLMConfig)
+      retrieval: RetrievalConfig = Field(default_factory=RetrievalConfig)
+      security: SecurityConfig = Field(default_factory=SecurityConfig)
+
+
+【逐行精讲】
+
+第 138 行: model_config = SettingsConfigDict(...)
+  model_config 是 Pydantic v2 中配置模型行为的标准方式。
+  名字是固定的，不能改。
+
+第 140 行: env_file=str(PROJECT_ROOT / ".env")
+  这是整个配置加载的"发令枪"。
+  告诉 BaseSettings：启动时自动读取这个文件，把里面的 KEY=VALUE
+  解析成 Python 对象的属性。
+
+  为什么用 str() 包装？
+  Path 对象和字符串在 Pydantic 内部可能有兼容性问题，
+  str() 确保传给 Pydantic 的一定是字符串路径。
+
+第 142 行: env_nested_delimiter="__"
+  【这是理解 .env 文件命名规则的关键】
+
+  因为 Settings 有嵌套结构，环境变量名需要用 __ 来表示层级：
+
+    环境变量                           → Python 属性
+    ─────────────────────────────────────────────────
+    APP__NAME=xxx                     → settings.app.name
+    ELASTICSEARCH__HOST=xxx           → settings.elasticsearch.host
+    POSTGRES__POOL_MIN_SIZE=xxx       → settings.postgres.pool_min_size
+
+  为什么不直接用 . (点号) 做分隔符？
+  因为 shell 环境变量不允许 . 在变量名中。__ 是唯一被广泛接受的方案。
+
+第 143 行: case_sensitive=False
+  环境变量名不区分大小写。
+  elasticsearch__host 和 ELASTICSEARCH__HOST 等价。
+  容错性好 —— 用户可能不小心用了小写。
+
+  注意：这只影响"环境变量名到字段名的映射"。
+  字段的值本身（比如密码 "Abc123"）区分大小写。
+
+第 145 行: extra="allow"
+  允许 .env 文件中有未在 Settings 中定义的额外变量。
+  如果设为 extra="forbid"，.env 里多写一个变量就会报错。
+  设为 allow 是因为：可能 Docker / CI 系统会注入一些系统环境变量
+  （如 PATH, HOME），这些不属于你项目的配置，但不应该导致程序崩溃。
+
+第 150-157 行: 8 个字段定义
+  把前面定义的 8 个配置类作为 Settings 的字段。
+
+  为什么是 Field(default_factory=AppConfig) 而不是 = AppConfig()？
+  这和 Python 的可变默认参数问题类似。如果写 = AppConfig()，
+  这个 AppConfig 实例会在"类定义时"创建一次，然后被所有 Settings
+  实例共享。default_factory 保证每次创建 Settings 时都新建一个子配置实例。
+
+  为什么每个字段的类型是 AppConfig 而不是 Optional[AppConfig]？
+  因为 default_factory 保证一定有值，不会是 None。
+  这让下游代码不需要做 None 检查。
+
+
+================================================================================
+  第 4 章  YAML 加载器 (第 160-217 行)
+================================================================================
+
+这一章处理 config/app.yaml —— Prompt 模板、检索策略等业务配置。
+
+【为什么不用 BaseSettings 加载 YAML？】
+BaseSettings 设计用来读扁平的 KEY=VALUE。YAML 是嵌套结构。
+它们的"形状"不匹配。所以用一个独立的加载函数。
+
+----------------------------------------------------------------------
+第 164-191 行: YAML 结构定义
+----------------------------------------------------------------------
+
+  class PromptTemplates(BaseModel):
+      legal_advisor: dict[str, str] = Field(default_factory=dict)
+      hyde: dict[str, str] = Field(default_factory=dict)
+      intent_classifier: dict[str, str] = Field(default_factory=dict)
+      question_rewriter: dict[str, str] = Field(default_factory=dict)
+
+  这四个字段对应 app.yaml 中 prompts: 下的四个子节点。
+
+  为什么用 dict[str, str] 而不是一个固定的 model？
+  因为每个 prompt 的结构类似但细节不同：
+    legal_advisor 有 system + user_template
+    hyde 只有 instruction
+    intent_classifier 有 system
+  用 dict 灵活，用固定 model 更严格。当前阶段选灵活——Prompt 还在迭代，
+  频繁改 model 定义没有意义。
+
+  【架构思维：配置 schema 的松紧度】
+  开发初期 → 松（dict），方便快速迭代
+  稳定后   → 紧（明确字段），类型安全
+  过早收紧 = 过度设计   过晚收紧 = 缺少校验
+
+  class RetrievalStrategy(BaseModel):
+      fusion: dict[str, Any] = Field(default_factory=dict)
+
+  注意这里用了 Any 而不是 str。因为 fusion 的参数可能是：
+    method: "rrf"           → str
+    rrf_k: 60               → int
+    weights: {...}          → dict
+  三种不同类型，不能用统一的 value 类型。
+
+  什么时候应该把 dict[str, Any] 升级为具体类型？
+  当这个配置被代码频繁读取时。比如如果 10 个地方 都访问
+  yaml_config.retrieval.fusion["method"]，就应该定义一个 FusionConfig:
+    class FusionConfig(BaseModel):
+        method: str = "rrf"
+        rrf_k: int = 60
+  这样 IDE 有补全，写错 method 名字加载时就报错。
+
+----------------------------------------------------------------------
+第 194-209 行: load_yaml_config()
+----------------------------------------------------------------------
+
+  @lru_cache(maxsize=1)
+  def load_yaml_config(path: Optional[Path] = None) -> AppYamlConfig:
+
+  【关键知识点: @lru_cache】
+
+  lru_cache = Least Recently Used Cache。
+  这个装饰器"记住"函数的输入和输出。第二次调用时如果输入相同，
+  直接返回缓存的输出，不重新执行函数体。
+
+  maxsize=1 表示只记住最近一次调用的结果。
+  因为 load_yaml_config 在整个进程生命周期中只会用同一个 path，
+  所以 maxsize=1 足够了。
+
+  效果：load_yaml_config() 在进程启动时调用一次（读取硬盘），
+  之后 10000 次调用都在内存中直接返回，不读硬盘。
+
+  【热更新机制】
+  如果运行时改了 app.yaml，想要重新加载而不重启进程：
+
+    from app.core.config import load_yaml_config
+    load_yaml_config.cache_clear()    # 清除缓存
+    new_config = load_yaml_config()   # 重新读盘
+
+  这在开发时频繁调 Prompt 非常有用。
+
+  【容错设计】
+  if not path.exists():
+      return AppYamlConfig()
+  如果 YAML 文件不存在（比如刚 clone 仓库还没创建），
+  返回一个"所有字段都是默认空值"的配置对象，而不是报错。
+  这是"优雅降级"——没有 YAML 文件不影响服务启动。
+
+  【raw = yaml.safe_load(f) or {}】
+  yaml.safe_load(空文件) 返回 None，or {} 保证了 raw 一定是个 dict。
+  防御性编程：永远不给下游传 None。
+
+
+================================================================================
+  第 5 章  全局单例 (第 216-217 行)
+================================================================================
+
+  settings = Settings()
+  yaml_config = load_yaml_config()
+
+  【关键概念：模块级单例】
+
+  这两行在"模块被 import 时"执行一次。之后整个 Python 进程共用一个实例。
+
+  为什么设计成模块级单例而不是函数返回？
+    # 模块级单例（本项目）
+    from app.core.config import settings
+    print(settings.postgres.host)     # 直接访问，简单
+
+    # 工厂函数（另一种方案）
+    from app.core.config import get_settings
+    settings = get_settings()          # 每次都要调用。而且谁管理单例？
+    print(settings.postgres.host)
+
+  模块级单例的缺点是"不够灵活"（测试时不能换配置），但对于配置来说，
+  你确实希望全项目只有一份配置。如果需要测试，Pydantic 的 model_validate
+  可以创建临时实例，不影响全局单例。
+
+  【为什么不在文件顶部执行而是在末尾？】
+  Python 解释器从上往下执行。如果把这行放在文件顶部，
+  这时候 Settings 类、AppYamlConfig 类、load_yaml_config 函数都还没定义，
+  会报 NameError。必须放在所有依赖定义完成之后。
+
+
+================================================================================
+  第 6 章  完整的数据流追踪
+================================================================================
+
+现在我们把所有拼图拼到一起，追踪一个配置项从"用户书写"到"代码使用"的完整旅程。
+
+以 settings.postgres.host 为例：
+
+  Step 1: 用户操作
+    在 legal-rag-agent/.env 中写下一行：
+      POSTGRES__HOST=192.168.1.100
+
+  Step 2: 进程启动
+    from app.core.config import settings  # ← import 触发模块执行
+
+  Step 3: Settings() 实例化 (第 216 行)
+    Pydantic 读取 SettingsConfigDict：
+      env_file = "legal-rag-agent/.env"
+
+  Step 4: BaseSettings 加载 .env
+    Pydantic 逐行解析 .env 文件：
+      POSTGRES__HOST=192.168.1.100
+      ↓ 用 __ 分隔
+      {"postgres": {"host": "192.168.1.100"}}
+      ↓ 递归匹配到 Settings.postgres → PostgresConfig
+      PostgresConfig.host = "192.168.1.100"
+
+  Step 5: 类型校验
+    host 的类型声明是 str，"192.168.1.100" 是 str → 通过
+
+  Step 6: 代码使用
+    在项目的任何地方：
+      from app.core.config import settings
+      db_host = settings.postgres.host   # → "192.168.1.100"
+      # IDE 自动补全，类型标注为 str
+
+如果 .env 里写的是：
+  POSTGRES__HOST=192.168.1.100    ← 没写引号，但 .env 的 VALUE 就是字符串
+
+如果 .env 里没写 POSTGRES__HOST：
+  settings.postgres.host → "localhost"  ← 使用代码中的默认值
+
+如果 .env 里写错了：
+  POSTGRES__PORT=abc
+  port 的类型是 int，"abc" 无法转为 int → Pydantic 抛出 ValidationError
+  服务启动时就崩溃，而不是运行到一半才发现。这就是"快速失败 (Fail Fast)"。
+
+
+================================================================================
+  第 7 章  架构决策与 trade-off
+================================================================================
+
+7.1 为什么不用 Flask / Django 的 settings.py 模式？
+────────────────────────────────────────────────
+  Django 的 settings.py 是一个写了 200 行的 Python 文件。
+  优点：灵活，可以用 Python 表达式
+  缺点：配置和代码混在一起；部署时必须改代码才能改配置
+
+  本项目的做法是"12-Factor App"风格：配置完全在代码之外（.env + .yaml），
+  同一份代码可以在开发、测试、生产环境间自由迁移，只改变量不改代码。
+
+
+7.2 为什么用 Pydantic Settings 而不是自己写 os.getenv？
+────────────────────────────────────────────────────────
+  自己写的版本：
+    DB_HOST = os.getenv("DB_HOST", "localhost")
+    DB_PORT = int(os.getenv("DB_PORT", "5432"))
+    DB_POOL_MIN = int(os.getenv("DB_POOL_MIN", "5"))
+
+  问题：
+    1. 每个配置项要写两行（类型转换 + 默认值）
+    2. 配置不对在运行时才暴露
+    3. 没有结构，40 个变量全是全局大写常量
+
+  Pydantic Settings 的版本：
+    class PostgresConfig(BaseSettings):
+        host: str = "localhost"
+        port: int = 5432
+
+  优势：声明式、类型安全、加载时校验、嵌套分组、IDE 补全。
+  代价：多了一个依赖。但这个依赖本身很小且稳定，值得。
+
+
+7.3 为什么用 default_factory 而不是直接赋值？
+────────────────────────────────────────────
+  # 正确
+  app: AppConfig = Field(default_factory=AppConfig)
+
+  # 错误（在嵌套 Pydantic 模型中）
+  app: AppConfig = AppConfig()
+
+  原因：直接赋值 AppConfig() 会在"类定义时"创建实例。如果 Settings 类
+  被多次实例化（test 中创建不同配置），所有实例会共享同一个 AppConfig
+  引用。Pydantic 在处理时会做深拷贝，但在某些边缘情况下仍可能出问题。
+  default_factory 是官方推荐的做法，每次实例化都创建新对象。
+
+
+7.4 为什么 YAML 不也用 BaseSettings 加载？
+──────────────────────────────────────────
+  BaseSettings 的设计基于扁平的 KEY=VALUE（环境变量格式）。
+  YAML 是嵌套的树形结构。强行用 BaseSettings 读 YAML 需要大量
+  自定义代码，得不偿失。
+
+  所以采用了"专门工具做专门事"的原则：
+    .env  → BaseSettings（原生支持）
+    .yaml → yaml.safe_load + Pydantic BaseModel（手动但简单）
+
+
+7.5 为什么是 8 个配置类而不是 1 个大的？
+────────────────────────────────────────
+  这是"内聚性 vs 便捷性"的权衡。
+
+  1 个大类：
+    优点 — 一个文件一个类，简单直接
+    缺点 — 40 个字段混在一起；传给函数时依赖不清晰
+
+  8 个小类：
+    优点 — 按服务边界分组；函数参数类型明确；测试隔离简单
+    缺点 — 多写几行代码
+
+  对于 5 个以上外部服务的项目（ES + PG + Redis + LLM + Embedding），
+  分组的收益远大于成本。
+
+
+================================================================================
+  第 8 章  你是架构师，下一步怎么做
+================================================================================
+
+当你以后自己设计一个 Agent 项目的配置层时，按这个顺序思考：
+
+  1. 列出所有外部依赖（数据库、缓存、模型、第三方 API）
+  2. 对每个依赖，列出它需要的连接参数
+  3. 判断每个参数属于".env"还是"业务配置文件"
+     规则：涉及密钥、IP/域名 → .env
+          纯业务逻辑、频繁调整 → 业务配置文件
+  4. 按依赖分组写 Pydantic 模型（每个依赖一个类）
+  5. 用 BaseSettings 聚合，指定 env_file 路径
+  6. 写模块级单例，项目全局 import
+
+最终的成果就是你现在看到的 config.py —— 200 多行，但结构清晰，
+每一个设计决策都有明确的理由，不是"别人这么写所以我也这么写"。
+
+
+================================================================================
+  END
+================================================================================

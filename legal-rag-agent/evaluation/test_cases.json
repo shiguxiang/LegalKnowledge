@@ -1,0 +1,74 @@
+{
+  "test_cases": [
+    {
+      "id": "tc_criminal_001",
+      "question": "故意杀人罪的量刑标准是什么？",
+      "expected_articles": ["刑法_第232条"],
+      "expected_answer_contains": ["死刑", "无期徒刑", "十年以上"],
+      "category": "刑事"
+    },
+    {
+      "id": "tc_criminal_002",
+      "question": "什么是正当防卫？",
+      "expected_articles": ["刑法_第20条"],
+      "expected_answer_contains": ["正在进行的不法侵害", "制止不法侵害", "不负刑事责任"],
+      "category": "刑事"
+    },
+    {
+      "id": "tc_criminal_003",
+      "question": "盗窃罪的构成要件有哪些？",
+      "expected_articles": ["刑法_第264条"],
+      "expected_answer_contains": ["数额较大", "多次盗窃", "入户盗窃"],
+      "category": "刑事"
+    },
+    {
+      "id": "tc_labor_001",
+      "question": "劳动合同到期不续签，员工有什么权利？",
+      "expected_articles": ["劳动合同法_第46条", "劳动合同法_第47条"],
+      "expected_answer_contains": ["经济补偿"],
+      "category": "劳动"
+    },
+    {
+      "id": "tc_labor_002",
+      "question": "试用期最长可以多久？",
+      "expected_articles": ["劳动合同法_第19条"],
+      "expected_answer_contains": ["试用期", "六个月"],
+      "category": "劳动"
+    },
+    {
+      "id": "tc_labor_003",
+      "question": "什么情况下可以解除劳动合同？",
+      "expected_articles": ["劳动合同法_第39条", "劳动合同法_第40条"],
+      "expected_answer_contains": ["解除劳动合同", "严重违反", "不能胜任"],
+      "category": "劳动"
+    },
+    {
+      "id": "tc_civil_procedure_001",
+      "question": "民事诉讼的一般管辖原则是什么？",
+      "expected_articles": ["民事诉讼法_第22条"],
+      "expected_answer_contains": ["被告住所地", "原告就被告"],
+      "category": "诉讼程序"
+    },
+    {
+      "id": "tc_civil_procedure_002",
+      "question": "什么案件由中级人民法院管辖？",
+      "expected_articles": ["民事诉讼法_第19条"],
+      "expected_answer_contains": ["重大涉外", "最高人民法院确定"],
+      "category": "诉讼程序"
+    },
+    {
+      "id": "tc_prison_001",
+      "question": "监狱的主要职责是什么？",
+      "expected_articles": ["监狱法_第2条"],
+      "expected_answer_contains": ["刑罚执行机关", "有期徒刑", "无期徒刑"],
+      "category": "刑事"
+    },
+    {
+      "id": "tc_social_001",
+      "question": "哪些人可以申请社会救助？",
+      "expected_articles": ["社会救助法_第2条"],
+      "expected_answer_contains": ["基本生活", "物质帮助", "国家和社会"],
+      "category": "社会保障"
+    }
+  ]
+}

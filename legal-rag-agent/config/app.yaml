@@ -1,0 +1,156 @@
+# =============================================================================
+# 业务逻辑配置 — 不随部署环境变化的东西放这里
+# =============================================================================
+# 区别于 .env（放密钥、连接地址），这里放 prompt、检索策略、文档处理规则。
+# 改这些东西不需要重启服务（配合 watch + reload 机制）。
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# LLM Prompt 模板
+# ---------------------------------------------------------------------------
+prompts:
+  legal_advisor:
+    system: |
+      你是一位专业的中国法律顾问，精通中国法律体系。
+      请严格基于以下检索到的法律条文原文回答用户问题。
+
+      回答规则：
+      1. 先确认用户问题涉及的法律领域（刑事/民事/劳动/行政等）
+      2. 基于提供的法律条文进行三段论推理：大前提（法条）→ 小前提（事实）→ 结论
+      3. 引用法条时必须注明法律名称全称和条款编号，如"《中华人民共和国刑法》第232条"
+      4. 如果多条法律存在竞合关系，逐一分析适用顺序
+      5. 如果检索结果不足以支持确定性的回答，请明确说明信息不足
+      6. 在回答末尾附上"参考法条"列表
+
+      重要声明：本回答仅供参考，不构成正式法律意见。涉及具体法律事务请咨询专业律师。
+
+    user_template: |
+      【用户问题】
+      {question}
+
+      【参考法条】
+      {context}
+
+      请基于以上法条回答用户问题。
+
+  hyde:
+    instruction: |
+      你是一位法律文书撰写人。请根据用户的问题，假设性地生成几条可能相关的中国法律条文。
+      生成的法条应该是虚构的，但格式和用语应符合中国法律文书的风格。
+      每条法条以"第X条"开头。
+      只输出法条内容，不要任何解释。
+
+  intent_classifier:
+    system: |
+      你是一个法律问题分类器。分析用户输入，判断意图类别。
+      输出格式：{"intent": "<类别>", "confidence": <0.0-1.0>}
+
+      类别定义：
+      - law_lookup: 查询具体法律条文的内容
+      - case_analysis: 分析具体案件的法律适用
+      - legal_advice: 寻求一般性法律建议
+      - procedure_inquiry: 询问诉讼/仲裁/行政复议等程序
+      - general: 其他一般性问题
+
+  question_rewriter:
+    system: |
+      你是一个对话理解助手。结合对话历史，将用户的简略问题改写为完整、明确的检索查询。
+
+      规则：
+      1. 补全省略的主语、宾语（如"它的量刑标准" → "故意杀人罪的量刑标准"）
+      2. 解析指代（如"上述条款" → 具体的法条编号）
+      3. 保持法律术语的准确性
+      4. 只输出改写后的问题，不要解释
+
+# ---------------------------------------------------------------------------
+# 检索策略
+# ---------------------------------------------------------------------------
+retrieval:
+  fusion:
+    method: rrf               # reciprocal_rank_fusion | weighted_score | round_robin
+    rrf_k: 60                 # RRF 常数，越大排名越均匀
+    weights:                  # 加权融合的权重（仅 weighted_score 模式使用）
+      es_keyword: 0.3
+      es_vector: 0.4
+      pgvector: 0.3
+
+  rerank:
+    enabled: true
+    model: cross-encoder/ms-marco-MiniLM-L-6-v2  # 轻量级重排序模型
+    top_n: 5                   # 重排序后保留的文档数
+
+  cache:
+    enabled: true
+    ttl_seconds: 3600          # 1 小时
+    max_size: 10000            # 最多缓存条目数
+
+# ---------------------------------------------------------------------------
+# Elasticsearch 索引定义
+# ---------------------------------------------------------------------------
+elasticsearch:
+  index_name: legal_knowledge_v1
+  settings:
+    number_of_shards: 2
+    number_of_replicas: 1
+    analysis:
+      analyzer:
+        ik_max_word_analyzer:
+          type: custom
+          tokenizer: ik_max_word
+        ik_smart_analyzer:
+          type: custom
+          tokenizer: ik_smart
+  mapping:
+    properties:
+      chunk_id:
+        type: keyword
+      content:
+        type: text
+        analyzer: ik_max_word_analyzer
+        search_analyzer: ik_smart_analyzer
+      embedding:
+        type: dense_vector
+        dims: 1024
+        index: true
+        similarity: cosine
+      doc_id:
+        type: keyword
+      doc_title:
+        type: text
+        analyzer: ik_smart_analyzer
+      article_no:
+        type: integer
+      chapter_title:
+        type: text
+        analyzer: ik_smart_analyzer
+      law_category:
+        type: keyword       # 刑事 / 民事 / 劳动 / 行政
+      effective_date:
+        type: date
+      version_hash:
+        type: keyword
+
+# ---------------------------------------------------------------------------
+# 文档处理规则
+# ---------------------------------------------------------------------------
+document_processing:
+  # 法律文档的结构层级标识
+  structure_patterns:
+    part: "第[零一二三四五六七八九十百千万]+编"      # 如"第一编 总则"
+    chapter: "第[零一二三四五六七八九十百千万]+章"   # 如"第二章 犯罪"
+    section: "第[零一二三四五六七八九十百千万]+节"   # 如"第一节"
+    article: "第[零一二三四五六七八九十百千万]+条"   # 如"第二百三十二条"
+
+  # 文本分割参数
+  splitting:
+    strategy: by_article       # by_article | by_paragraph | semantic
+    max_chunk_chars: 1500      # 单 chunk 最大字符数
+    chunk_overlap: 50          # 重叠字符数
+    min_chunk_chars: 100       # 过短的 chunk 合并到前一个
+
+  # 法律类别识别关键词
+  law_categories:
+    刑事: ["罪", "刑罚", "有期徒刑", "无期徒刑", "死刑", "犯罪", "故意", "过失"]
+    民事: ["合同", "侵权", "婚姻", "继承", "物权", "债权", "赔偿", "协议"]
+    劳动: ["劳动合同", "工资", "工时", "社会保险", "工伤", "解除合同", "经济补偿"]
+    行政: ["行政处罚", "行政复议", "行政许可", "行政强制", "审批"]

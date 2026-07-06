@@ -1,0 +1,88 @@
+# =============================================================================
+# LegalKnowledge RAG — 基础设施一键部署
+#
+# 启动:  docker-compose up -d
+# 停止:  docker-compose down
+# 清空:  docker-compose down -v  (⚠️ 删除所有数据)
+# =============================================================================
+
+version: "3.8"
+
+services:
+  # ---------------------------------------------------------------------------
+  # Elasticsearch 8.x — 全文检索 + 向量检索
+  # ---------------------------------------------------------------------------
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
+    container_name: legal-es
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false       # 开发环境关闭安全认证
+      - "ES_JAVA_OPTS=-Xms1g -Xmx1g"       # 限制内存
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+      # 安装 IK 中文分词插件（容器启动时执行）
+      - ./docker/es-plugins:/usr/share/elasticsearch/plugins
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9200/_cluster/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # 启动后自动安装 IK 分词器
+    command: >
+      bash -c "
+        if [ ! -d /usr/share/elasticsearch/plugins/ik ]; then
+          echo '=== 安装 IK 中文分词插件 ==='
+          elasticsearch-plugin install --batch https://github.com/medcl/elasticsearch-analysis-ik/releases/download/v8.17.0/elasticsearch-analysis-ik-8.17.0.zip
+        fi &&
+        /usr/local/bin/docker-entrypoint.sh elasticsearch
+      "
+
+  # ---------------------------------------------------------------------------
+  # PostgreSQL 16 + pgvector — 向量存储
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: legal-pg
+    environment:
+      POSTGRES_DB: legal_rag
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: changeme
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "legal_rag"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # Redis 7 — 缓存 + 会话存储
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: legal-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    command: redis-server --save 60 1 --loglevel warning --maxmemory 256mb --maxmemory-policy allkeys-lru
+
+# ---------------------------------------------------------------------------
+# 数据卷
+# ---------------------------------------------------------------------------
+volumes:
+  es_data:
+  pg_data:
+  redis_data:
