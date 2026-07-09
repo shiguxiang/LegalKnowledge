@@ -1,20 +1,22 @@
 """
-RAG 检索管道 — 多路召回 + RRF 融合排序。
+RAG 检索管道 — 双路召回 + RRF 融合排序。
 
 检索流程:
   用户问题 → 向量化
-    ├→ ES 关键词检索 (BM25 + ik 分词)     → 候选集 A
-    ├→ ES 语义向量检索 (dense_vector kNN) → 候选集 B
-    └→ pgvector ANN 检索 (HNSW)           → 候选集 C
+    ├→ ES 关键词检索 (BM25 + ik 分词) → 候选集 A
+    └→ pgvector ANN 检索 (HNSW)       → 候选集 B
     ↓
   RRF 融合排序 (Reciprocal Rank Fusion)
+    ↓
+  Cross-Encoder 精排
     ↓
   Top-K 结果 ← Redis 缓存
 
 设计原则:
-  - 三路召回互补: 关键词精确匹配 + 语义相似匹配
-  - RRF 不依赖原始分数的量纲，适合多源异构检索结果融合
-  - 全链路异步 (async/await)，匹配 FastAPI 的异步模型
+  - 关键词 + 语义互补: BM25 精确匹配法条号, pgvector 理解语义
+  - 仅两路，不堆砌冗余的向量检索
+  - RRF 融合解决两路分数量纲不一致问题
+  - 全链路异步 (async/await)
 """
 
 from __future__ import annotations
@@ -290,14 +292,12 @@ class RAGPipeline:
         # --- 2. 向量化查询 (使用消解后的问题) ---
         query_embedding = await self._embed_query(processed_question)
 
-        # --- 3. 三路并行检索 ---
+        # --- 3. 双路并行检索 ---
         results_by_source: dict[str, list[dict]] = {}
 
         tasks = []
         if self._es_client:
             tasks.append(self._es_keyword_search(processed_question, top_k))
-            if query_embedding:
-                tasks.append(self._es_vector_search(query_embedding, top_k))
         if self._db_pool and query_embedding:
             tasks.append(self._pgvector_search(query_embedding, top_k))
 
@@ -341,7 +341,7 @@ class RAGPipeline:
         return fused
 
     # ------------------------------------------------------------------
-    # 三路检索实现
+    # 双路检索实现
     # ------------------------------------------------------------------
 
     async def _es_keyword_search(
@@ -360,38 +360,11 @@ class RAGPipeline:
                     "type": "best_fields",
                 }
             },
-            "size": top_k * 3,  # 多取一些，给 RRF 融合留空间
+            "size": top_k * 3,
         }
 
         resp = await self._es_client.search(index=index, body=body)
         return self._parse_es_hits(resp, source="es_keyword")
-
-    async def _es_vector_search(
-        self, query_embedding: list[float], top_k: int
-    ) -> list[dict]:
-        """ES dense_vector kNN 语义检索。
-
-        适用场景: 自然语言描述 → 匹配语义相近的法条
-        （"把人杀了" → 匹配到"故意杀人罪"相关条文）
-        """
-        index = settings.elasticsearch.index_name
-        num_candidates = min(top_k * 10, 200)
-
-        body = {
-            "knn": {
-                "field": "embedding",
-                "query_vector": query_embedding,
-                "k": top_k * 3,
-                "num_candidates": num_candidates,
-            },
-            "_source": [
-                "chunk_id", "content", "doc_id", "doc_title",
-                "article_no", "article_label", "chapter_title", "law_category",
-            ],
-        }
-
-        resp = await self._es_client.search(index=index, body=body)
-        return self._parse_es_hits(resp, source="es_vector")
 
     async def _pgvector_search(
         self, query_embedding: list[float], top_k: int
@@ -505,7 +478,7 @@ class RAGPipeline:
         """根据已启用的后端返回来源名称列表（用于日志和调试）。"""
         names = []
         if self._es_client:
-            names.extend(["es_keyword", "es_vector"])
+            names.append("es_keyword")
         if self._db_pool:
             names.append("pgvector")
         return names

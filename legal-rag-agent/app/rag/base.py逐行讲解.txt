@@ -1,0 +1,667 @@
+================================================================================
+  base.py 逐行深度讲解
+  —— RAG 检索管道的核心引擎
+================================================================================
+
+  本文件是整个 LegalKnowledge 项目最重要的模块。
+  它实现了从"用户问题"到"法条原文"的完整检索链路。
+
+================================================================================
+  第一部分  文件头部 (第1-31行)
+================================================================================
+
+第1-18行: 模块文档字符串
+  画出了全链路: 消解 → 向量化 → 双路检索 → RRF融合 → Top-K
+  这个图就是本文件的"地图"，后面所有代码都在实现这张图。
+
+第20行: from __future__ import annotations
+  PEP 563。让所有类型注解延迟求值，允许前向引用。
+  Python 现代项目的标配，不用管它，但要保留。
+
+第22行: import asyncio
+  为什么需要 asyncio？
+  base.py 里有大量 I/O 操作：
+    - 向 ES 发检索请求（网络 I/O）
+    - 向 pgvector 发 SQL 查询（网络 I/O）
+    - 向 Redis 读写缓存（网络 I/O）
+    - 加载 Embedding 模型（磁盘 I/O + CPU 密集）
+
+  asyncio 让这些操作可以"并行等"——双路检索同时发出，
+  总耗时 ≈ 最慢那一路，而不是双路相加。
+
+  注意: asyncio 不是"多线程"，是"协程"。
+  协程 = 遇到 I/O 就让出控制权，让别的任务先跑。
+  对于 I/O 密集型的检索管道，这是最优方案。
+
+第23行: import hashlib
+  用来生成 Redis 缓存 key 的 MD5 哈希。
+  为什么不直接用 question 做 key？
+  - 问题可能很长（几百字），直接当 key 效率低
+  - MD5 固定 32 字符，Redis 查找 O(1)
+  - MD5 碰撞概率极低，相同问题 → 相同 hash → 命中缓存
+
+第24行: import json
+  两个用途:
+  1. Redis 缓存序列化/反序列化（把 Python list[dict] 变成 JSON 字符串存进去）
+  2. 日志中打印结构化数据
+
+第28行: from app.core.config import settings, yaml_config
+  settings:  来自 .env 的环境配置（ES 地址、模型名等）
+  yaml_config: 来自 app.yaml 的业务配置（RRF 参数、缓存 TTL 等）
+  这两个是本文件的"外部输入"，所有可变参数都从这里取。
+
+第30行: logger = logging.getLogger("legal_rag_agent.rag")
+  获取本模块专属的 logger。日志输出格式由 app/core/logging.py 统一控制。
+
+
+================================================================================
+  第二部分  RRF 融合算法 (第33-92行)
+================================================================================
+
+这是本文件第一个函数，也是整个检索管道最关键的排序算法。
+
+【前置知识: 为什么需要"融合"？】
+
+  双路检索各返回一个排序列表:
+    ES 关键词: [doc_A(score=23.5), doc_B(score=18.2), doc_C(score=12.1), ...]
+    pgvector:  [doc_A(score=0.93), doc_E(score=0.88), doc_B(score=0.72), ...]
+
+  问题: 怎么把这三个列表合并成一个？
+
+  直觉方案: 加权求和
+    final_score(doc) = 0.3 * ES关键词分 + 0.4 * ES向量分 + 0.3 * pgvector分
+
+  但行不通！为什么？
+    ES 关键词分是 BM25 算法产出的，范围 0~100+
+    ES 向量分是余弦相似度，范围 0~1
+    pgvector 分也是余弦相似度，范围 0~1
+
+    直接加权 → BM25 的分数量级碾压其他两路 → 退化成"只看关键词"。
+
+  RRF 的解法: 不看分数绝对值，只看排名。
+
+──────────────────────────────────────────────────────────────
+
+第37-40行: 函数签名
+
+  def reciprocal_rank_fusion(
+      results_by_source: dict[str, list[dict]],
+      k: int = 60,
+      top_n: int = 10,
+  ) -> list[dict]:
+
+  results_by_source 的结构:
+    {
+      "es_keyword": [                           ← 按 BM25 分降序排列
+        {"chunk_id": "刑法_art232", "content": "...", "score": 23.5},
+        {"chunk_id": "刑法_art233", "content": "...", "score": 18.2},
+        ...
+      ],
+      "pgvector": [
+        {"chunk_id": "刑法_art232", "content": "...", "score": 0.93},
+        ...
+      ]
+    }
+
+  k: RRF 超参数，默认 60。
+
+  【k=60 是怎么来的？】
+  Cormack et al. (2009) 在 TREC 评测中通过大量实验确定:
+    - k 太小 (如 k=1): 排名第1的文档优势巨大，单路结果主导
+    - k 太大 (如 k=200): 排名差异几乎消失，等同于随机
+    - k=60:  平衡点，既保留了排名信息，又不让任何一路独大
+  60 不是拍脑袋的数字，是经过验证的业界标准。
+
+  top_n: 最终返回多少条。注意和传入的 top_k 不一样——
+  RRF 阶段会多取一些（top_k * 3），给后面的 Cross-Encoder 精排留余地。
+
+──────────────────────────────────────────────────────────────
+
+第62-65行: 两个核心字典
+
+  rrf_scores: dict[str, float] = {}
+    以 chunk_id 为 key，累加 RRF 分数。
+    前面说了: 同一个文档可能出现在多路检索结果中。
+    chunk_id 是全局唯一的 ("刑法_art232")，用它做 key。
+
+  id_to_item: dict[str, dict] = {}
+    以 chunk_id 为 key，存原始文档。
+    和 rrf_scores 配对使用——一个存分，一个存内容。
+
+──────────────────────────────────────────────────────────────
+
+第67-78行: 核心计算循环
+
+  for source, results in results_by_source.items():
+    遍历每一路检索结果。source 是 "es_keyword" / "es_vector" / "pgvector"。
+
+      for rank, item in enumerate(results, start=1):
+        遍历这一路的每个结果。rank 从 1 开始（不是 0）。
+        因为 RRF 公式的分母是 k + rank，rank 必须 ≥ 1。
+
+        关键: results 已经是按分数降序排列的！
+        第1个就是这一路最相关的，rank=1 → 贡献 1/(k+1)
+
+          cid = item.get("chunk_id", "")
+          if not cid:
+              continue
+
+        跳过没有 chunk_id 的异常数据。
+
+          rrf_scores[cid] = rrf_scores.get(cid, 0.0) + 1.0 / (k + rank)
+
+        这一行是整个 RRF 算法的核心！
+        翻译: 这个文档的 RRF 分 = 之前的累积分 + 本轮贡献分
+
+        例: 文档 "刑法_art232" 在:
+          ES 关键词中排第1 → +1/(60+1) = +0.01639
+          ES 向量中排第2   → +1/(60+2) = +0.01613
+          pgvector 中排第3 → +1/(60+3) = +0.01587
+          总分 = 0.04839
+
+        文档 "刑法_art233" 只在:
+          ES 关键词中排第3 → +1/(60+3) = +0.01587
+          总分 = 0.01587  (远低于 art232)
+
+        这就是 RRF 的精髓——多路命中 > 单路高分。
+
+──────────────────────────────────────────────────────────────
+
+第80-92行: 排序和输出
+
+  sorted_ids = sorted(rrf_scores.items(), key=lambda x: x[1], reverse=True)
+    按 RRF 分数降序排列所有文档。
+    结果: [("刑法_art232", 0.04839), ("刑法_art233", 0.01587), ...]
+
+  for cid, rrf_score in sorted_ids[:top_n]:
+      item = id_to_item[cid].copy()     ← .copy() 防止修改原始数据
+      item["rrf_score"] = round(rrf_score, 6)   ← 加上 RRF 分数
+      item["fusion_score"] = round(rrf_score, 6) ← 调试用的别名
+      fused_results.append(item)
+
+  return fused_results
+
+
+================================================================================
+  第三部分  RAGPipeline 类 — 初始化与销毁 (第99-227行)
+================================================================================
+
+第99-107行: 类文档字符串
+
+  使用方式示例:
+    pipeline = RAGPipeline()
+    await pipeline.initialize()    # 启动时调一次
+    results = await pipeline.retrieve("故意杀人罪量刑标准")  # 每次查询调一次
+    await pipeline.close()         # 关闭时调一次
+
+  面试重点: 为什么 initialize 和 close 分开？
+  因为 initialize 是重型操作（加载模型 ~2GB、建立数据库连接池），
+  应该在应用启动时做一次，后续每次查询复用已初始化的资源。
+
+──────────────────────────────────────────────────────────────
+
+第109-116行: __init__
+
+  self._es_client = None        # ES 异步客户端
+  self._db_pool = None          # PostgreSQL 连接池
+  self._redis_client = None     # Redis 客户端
+  self._embed_model = None      # bge-m3 模型实例
+  self._local_store = None      # FAISS 本地回退
+  self._use_local_fallback = False  # 是否回退到本地模式
+  self._initialized = False     # 是否已完成初始化
+
+  为什么全部初始化成 None/False？
+  因为 Python 对象的 __init__ 不应该做任何 I/O 操作。
+  连接数据库、加载模型都是 I/O，放到 initialize() 里。
+  这就是"创建"和"初始化"分离的模式。
+
+──────────────────────────────────────────────────────────────
+
+第122-216行: initialize() — 整个文件最长的函数
+
+  五个初始化步骤，每个都用 try-except 包裹。
+  为什么每个都要 try-except？
+  这叫"优雅降级"(Graceful Degradation):
+    - ES 连不上 → 关键词检索不可用，但并不影响语义检索
+    - PG 连不上 → pgvector 检索不可用
+    - Redis 连不上 → 缓存不可用，但检索本身还能跑
+  任何一个失败都不应阻止整个系统启动。
+
+  第130-149行: ES 连接
+    核心: AsyncElasticsearch(hosts=[url], ...)
+    注意是 AsyncElasticsearch，不是 Elasticsearch。
+    Async 版本支持 await，不会阻塞事件循环。
+
+    连接后立即 ping() 验证连通性。
+
+  第151-165行: PostgreSQL 连接池
+    核心: asyncpg.create_pool(dsn=..., min_size=5, max_size=20)
+
+    ★ 连接池是什么？
+    预先建好一批数据库连接放在池子里。
+    请求来了 → 从池子借一个连接 → 执行 SQL → 还回池子。
+    好处: 不用每次查询都 TCP 三次握手 + 认证，省 100-200ms。
+
+    min_size=5: 启动时至少建 5 个连接，保证基本并发。
+    max_size=20: 最多 20 个，防止把 PG 的连接数耗尽。
+
+  第167-180行: Redis 连接
+    核心: aioredis.from_url("redis://host:port/db")
+    decode_responses=True: 自动把 Redis 返回的 bytes 解码成 str。
+
+    Redis 连接最简单——不像 PG 需要连接池，Redis 协议极简，
+    单连接就能处理大量并发。
+
+  第182-199行: Embedding 模型加载
+    核心: await asyncio.to_thread(SentenceTransformer, model_name, device)
+
+    ★ 为什么要 asyncio.to_thread？
+    SentenceTransformer 加载模型是 CPU 密集操作（读取 ~2GB 文件、
+    初始化 PyTorch tensor），会阻塞当前线程。在 asyncio 中，
+    阻塞当前线程 = 事件循环卡死 = 所有请求等它。
+
+    asyncio.to_thread 把加载操作扔到线程池：
+      主线程（事件循环）继续处理其他请求
+      线程池中的线程做模型加载
+      加载完成后自动切回主线程
+
+    面试常问: "asyncio.to_thread 和直接 await 有什么区别？"
+    答: await 只能等协程（非阻塞 I/O），to_thread 把阻塞操作
+    放到线程池，让它看起来像协程。本质上用的是 threading 模块。
+
+  第201-214行: 本地 FAISS 回退
+    has_remote = (ES 连上了) or (PG 连上了)
+    if not has_remote:
+        启用 FAISS ← 开发环境（没有 Docker）走这条路
+
+    这个逻辑让同一份代码在两种环境都能跑:
+      生产: ES + PG + Redis → 全功能
+      开发: FAISS → 零外部依赖
+
+──────────────────────────────────────────────────────────────
+
+第218-227行: close()
+
+  依次关闭所有连接。类似于"退出程序时记得关灯"。
+  注意 if self._xxx: 判断——如果初始化时就失败了（还是 None），
+  不需要关，跳过就行。
+
+
+================================================================================
+  第四部分  主检索方法 retrieve() (第233-341行)
+================================================================================
+
+这是整个文件最重要的方法，调用方（search_law 工具、Agent）
+只和这个函数打交道。
+
+第233-258行: 参数说明
+
+  question: 用户原始问题
+  top_k: 返回几条。None → 用默认值
+  use_cache: 是否查 Redis 缓存
+  chat_history: 多轮对话历史。传给 query_processor 做指代消解
+  use_rerank: 是否启用 Cross-Encoder 精排
+
+──────────────────────────────────────────────────────────────
+
+第259-260行: top_k 默认值
+
+  这个看似简单的三行，其实包含了一个设计模式:
+    函数参数不给默认值（Optional[int] = None）
+    函数体内判断 None 后再赋默认值
+
+  为什么不用 def retrieve(self, top_k: int = 10)？
+  因为默认值 10 是从配置来的，不是硬编码的。
+  Python 函数默认值在定义时求值，写成 = settings.retrieval.top_k
+  会导致"第一次 import 后就固定了，改配置无效"的 bug。
+
+──────────────────────────────────────────────────────────────
+
+第262-267行: Step 0 — 查询预处理
+
+  from app.rag.query_processor import preprocess_query
+  processed_question = await preprocess_query(question, chat_history=...)
+
+  为什么在检索之前做消解？
+  例子: 用户先问"刑法第232条是什么"，再问"它的量刑标准"
+  如果不消解 → Embedding("它的量刑标准") → 7个字, 没有法律关键词
+  消解后    → Embedding("故意杀人罪的量刑标准") → 精确的法律查询
+
+  为什么是 await？
+  因为消解可能调用 LLM（当有对话历史且包含指代词时）。
+  LLM 调用是网络 I/O，必须 await。
+
+──────────────────────────────────────────────────────────────
+
+第269-275行: 本地 FAISS 模式
+
+  if self._use_local_fallback:
+      results = self._local_store.retrieve(...)     ← FAISS 检索
+      return self._apply_rerank(processed_question, results, top_k, use_rerank)
+                                                    ← 精排后返回
+
+  FAISS 模式不查 Redis 缓存、不走双路检索。
+  为什么？因为 FAISS 是开发模式，追求的是"能跑"。
+  加缓存和双路检索反而增加复杂度，不符合开发调试的诉求。
+
+  return 后直接跳出函数，不执行后面的生产模式代码。
+
+──────────────────────────────────────────────────────────────
+
+第279-288行: Step 1 — Redis 查询缓存
+
+  cache_key = f"rag:{hashlib.md5(processed_question.encode()).hexdigest()}"
+
+  key 的格式: rag:7a3b9f2c8e1d4a5b6c7d8e9f0a1b2c3d
+  rag 前缀: 方便在 Redis 里分类管理（后续可能有 session:xxx 等）
+  MD5: 32 个十六进制字符，固定长度
+
+  缓存命中 → 直接返回，跳过检索，节省 2-5 秒。
+  缓存未命中 → 走正常检索流程。
+
+  为什么缓存在 Step 0（消解）之后，而不是之前？
+  因为同一个问题不同表述（"它的量刑" vs "故意杀人量刑"）消解后
+  可能变成同一个查询，放在消解后能提高缓存命中率。
+
+──────────────────────────────────────────────────────────────
+
+第290-291行: Step 2 — 向量化
+
+  query_embedding = await self._embed_query(processed_question)
+
+  注意这里用的是 processed_question（消解后的），不是原始 question。
+  同样是 async to_thread —— embedding 也是 CPU 密集操作。
+
+──────────────────────────────────────────────────────────────
+
+第293-321行: Step 3 — 双路并行检索
+
+  这是 asyncio 最精彩的部分。
+
+  tasks = []
+  if self._es_client:
+      tasks.append(self._es_keyword_search(...))
+      if query_embedding:
+          tasks.append(self._es_vector_search(...))
+  if self._db_pool and query_embedding:
+      tasks.append(self._pgvector_search(...))
+
+  构建任务列表。注意几个检查:
+  - ES 连上了才加 ES 任务
+  - embedding 生成成功了才加向量检索任务
+  - PG 连上了才加 pgvector 任务
+
+  raw_results = await asyncio.gather(*tasks, return_exceptions=True)
+
+  ★ asyncio.gather 的三个关键特性:
+  1. 并行执行: 双路同时发出请求，不是串行等待
+  2. 等待全部: 等最慢的那一路完成后再继续
+  3. return_exceptions=True: 某一路报错，不抛异常，而是把异常对象放进结果列表
+
+  ★ 如果不用 return_exceptions=True 会怎样？
+  比如 ES 关键词检索成功、但 pgvector 挂了。
+  异常会立即传播，整个 retrieve() 失败，用户什么都拿不到。
+  而 return_exceptions=True 后:
+    raw_results = [es_keyword结果, es_vector结果, TimeoutError对象]
+    后续代码跳过 TimeoutError，用户至少能拿到两路结果。
+    又是优雅降级。
+
+──────────────────────────────────────────────────────────────
+
+第323-326行: Step 4 — RRF 粗排
+
+  rrf_top_n = top_k * 3 if use_rerank else top_k
+  fused = reciprocal_rank_fusion(results_by_source, k=rrf_k, top_n=rrf_top_n)
+
+  ★ 为什么 Rerank 模式要多取 3 倍？
+  因为 RRF 只看排名不看内容。
+  排名第 11 的文档可能和排名第 5 的内容质量差不多，
+  但 RRF 把它排到了第 11，直接取 top_10 就丢了。
+
+  取 top_30 → Cross-Encoder 重新逐条打分 → 取 top_10
+  让可能被 RRF 漏掉的文档有机会被 Cross-Encoder 捞回来。
+
+──────────────────────────────────────────────────────────────
+
+第328-329行: Step 5 — Cross-Encoder 精排
+
+  fused = self._apply_rerank(processed_question, fused, top_k, use_rerank)
+
+  这是桥接函数，实际逻辑在 app/rag/rerank.py。
+  _apply_rerank 只是把"要不要精排"的判断和"调精排"的动作封装在一起。
+
+──────────────────────────────────────────────────────────────
+
+第331-341行: Step 6 — 写缓存 + 返回
+
+  if use_cache and self._redis_client and fused:
+      await self._redis_client.setex(cache_key, ttl, json.dumps(fused))
+
+  setex = SET + EXpire。存一个 key，并设置过期时间。
+  过期的 key 会被 Redis 自动删除，不用手动清理。
+
+  TTL 来自 app.yaml → retrieval.cache.ttl_seconds → 默认 3600 (1小时)
+  为什么是 1 小时？
+  - 法律知识库不频繁变化
+  - 覆盖用户短时间内的重复追问
+  - 1 小时后自动淘汰，不占太多内存
+
+  return fused
+
+
+================================================================================
+  第五部分  双路检索实现 (第347-436行)
+================================================================================
+
+第347-367行: _es_keyword_search — ES BM25 关键词检索
+
+  body = {
+      "query": {
+          "multi_match": {
+              "query": question,
+              "fields": ["content^3", "doc_title^2", "chapter_title"],
+              "type": "best_fields",
+          }
+      },
+      "size": top_k * 3,
+  }
+
+  ★ multi_match 是什么？
+  同时在多个字段上搜索，best_fields 策略取最佳匹配字段的分数。
+
+  ★ fields 里的 ^3 和 ^2 是什么意思？
+  字段权重:
+    content^3        → 法条正文匹配 权重最高 (3倍)
+    doc_title^2      → 法律名称匹配 权重中等 (2倍)
+    chapter_title    → 章节标题匹配 权重默认 (1倍)
+
+  为什么 content 权重最高？
+  用户问的是具体的法律条文内容，不是法律名称。
+  一条法条的正文字段匹配了用户查询，比法律名称匹配更重要。
+
+  ★ 为什么 size = top_k * 3？
+  多取一些，给 RRF 融合留余地。
+  RRF 从双路的多余候选里重新排序，候选越多越可能命中。
+
+──────────────────────────────────────────────────────────────
+
+第369-394行: _es_vector_search — ES kNN 语义检索
+
+  body = {
+      "knn": {
+          "field": "embedding",
+          "query_vector": query_embedding,    ← 1024 维 float 数组
+          "k": top_k * 3,
+          "num_candidates": min(top_k * 10, 200),
+      }
+  }
+
+  ★ k vs num_candidates 的区别？
+  - num_candidates: ES 在每个分片上做的 ANN 检索，搜多少候选
+  - k: 从所有分片的候选里取最终的前 k 条
+
+  num_candidates 越大 → 越精准但越慢 → 这里取 top_k * 10，封顶 200
+
+  "_source": [只取需要的字段]
+  不取 _source 全部字段（可能包含很大的文本），减少网络传输。
+
+──────────────────────────────────────────────────────────────
+
+第396-436行: _pgvector_search — pgvector HNSW 向量检索
+
+  SELECT ..., 1 - (embedding <=> $1) AS similarity
+  FROM legal_chunks
+  ORDER BY embedding <=> $1
+  LIMIT $2
+
+  ★ <=> 是什么？
+  pgvector 的余弦距离运算符。
+  余弦距离 = 1 - 余弦相似度。值越小越相似。
+
+  1 - (embedding <=> $1) = 余弦相似度。
+  ORDER BY <=> 按距离升序排列 = 按相似度降序排列。
+
+  ★ HNSW 是什么？
+  Hierarchical Navigable Small World。
+  一种高效的近似最近邻 (ANN) 索引算法。
+
+  原理: 构建一个层级图:
+    顶层: 少量节点，长距离跳跃 → 快速定位大致区域
+    底层: 大量节点，精细搜索 → 找到精确的近邻
+
+  类似于 GPS 导航:
+    先看省 → 再看市 → 再看街道 → 精确到门牌号
+
+  HNSW 参数:
+    m=16:         每个节点最多连 16 个邻居
+    ef_construction=200: 构建索引时的搜索深度（越大越准但构建越慢）
+
+  在 ingest.py 和 init-db.sql 中创建:
+    CREATE INDEX ON legal_chunks USING hnsw (embedding vector_cosine_ops)
+    WITH (m = 16, ef_construction = 200);
+
+
+================================================================================
+  第六部分  工具方法 (第442-511行)
+================================================================================
+
+第442-460行: _apply_rerank — 精排桥接
+
+  @staticmethod
+  为什么是静态方法？因为它不依赖 self 的任何属性。
+  它只是把参数转发给 rerank.py。
+
+  if not use_rerank or len(candidates) <= top_k:
+      return candidates[:top_k]
+  两种情况下跳过精排:
+  1. 调用方要求不精排 (use_rerank=False)
+  2. 候选数本来就不多，不需要精排
+
+  from app.rag.rerank import rerank as cross_encoder_rerank
+  为什么 import 放在函数里而不是文件顶部？
+  这叫"懒加载"，只在需要时才加载 rerank 模块。
+  好处: 如果 rerank.py 导入了 torch（大模块），不在启动时阻塞。
+
+──────────────────────────────────────────────────────────────
+
+第462-479行: _embed_query — 查询向量化
+
+  instruction = settings.embedding.query_instruction
+  text = instruction + question
+
+  ★ 为什么查询要加 instruction prefix？
+  bge-m3 是 instruction-tuned 模型。它在训练时学会了:
+    输入带 query_instruction 前缀 → 输出适合做查询的向量
+    输入带 doc_instruction 前缀   → 输出适合做文档索引的向量
+
+  同一个模型，同一段文本，加不同 prefix → 不同的向量。
+  这是 bge-m3 效果好于普通 Embedding 模型的关键原因。
+
+  normalize_embeddings=True
+  把向量 L2 归一化到单位球面。
+  归一化后，内积 = 余弦相似度，计算更快。
+  FAISS 的 IndexFlatIP (内积索引) 就是基于这个前提。
+
+  await asyncio.to_thread(...)
+  又是 to_thread！embedding 编码也是 CPU 密集操作，
+  放到线程池避免阻塞事件循环。
+
+──────────────────────────────────────────────────────────────
+
+第481-502行: _parse_es_hits — ES 结果解析
+
+  ES 返回的数据结构:
+  {
+    "hits": {
+      "hits": [
+        {"_id": "刑法_art232", "_score": 23.5, "_source": {...}},
+        {"_id": "刑法_art233", "_score": 18.2, "_source": {...}},
+      ]
+    }
+  }
+
+  本函数把这个嵌套 JSON 提取成统一的 dict 格式。
+  为什么需要统一？因为 pgvector 和 FAISS 返回的格式不同，
+  统一后 RRF 和 Rerank 不需要关心数据来源。
+
+──────────────────────────────────────────────────────────────
+
+第504-511行: _get_source_names
+
+  根据实际连接的引擎返回来源名列表。
+  用于日志: "检索失败 (es_vector): Timeout"
+  和生产代码: 给 RRF 结果标注来源。
+
+
+================================================================================
+  第七部分  全局单例 (第518-535行)
+================================================================================
+
+第518行: _global_pipeline: Optional[RAGPipeline] = None
+
+  模块级全局变量。整个 Python 进程共享同一个 RAGPipeline 实例。
+
+第521-527行: get_rag_pipeline()
+
+  懒初始化: 第一次调用时才初始化，后续调用直接返回已有实例。
+  为什么不用全局变量直接赋值？
+  RAGPipeline 的初始化依赖 ES/PG/Redis 连接，而这些连接
+  在 import 时可能还没配置好。懒初始化让"创建对象"和"连接服务"
+  分开，调用方不需要关心时机。
+
+第530-535行: close_rag_pipeline()
+
+  应用关闭时调用。释放 ES 连接、PG 连接池、Redis 连接。
+
+
+================================================================================
+  第八部分  面试高频追问
+================================================================================
+
+Q: 为什么 ES 的 size 和 pgvector 的 LIMIT 都是 top_k * 3？
+A: 多取一些给 RRF 融合留余地。RRF 取双路各 top_k*3 = 共 3*top_k*3
+   条候选重新排序，候选池越大，越容易把"某一路排名不高但整体很相关"
+   的文档捞出来。
+
+Q: 如果双路检索中某一路超时怎么办？
+A: asyncio.gather 加了 return_exceptions=True。
+   超时异常会被放进结果列表，后续代码跳过它，其他两路结果正常参与 RRF。
+   用户无感知。
+
+Q: 为什么不用 Milvus / Qdrant / Weaviate 替代 ES + pgvector？
+A: 这是一个架构选择的问题。
+   ES 的 BM25 全文检索能力是专用向量数据库不具备的。法律检索需要
+   精确的法条号匹配（"第232条" → 精确命中），这依赖倒排索引。
+   专用向量库只做语义检索，做不到同等级别的关键词精确匹配。
+   同时 pgvector 跑在 PostgreSQL 上，运维成本低（不用再学一个新系统）。
+
+Q: bge-m3 的 instruction prefix 到底有多大作用？
+A: 根据 BAAI 的论文，加 instruction prefix 比不加在 MTEB 中文检索
+   基准上提升约 2-5 个百分点。原因是指令微调让查询向量和文档向量
+   被映射到不同的语义子空间——查询侧偏向"想要找什么"，文档侧偏向
+   "我是什么内容"。两个子空间的余弦相似度比同一空间的更精确。
+
+
+================================================================================
+  END
+================================================================================

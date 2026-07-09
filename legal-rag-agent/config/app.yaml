@@ -67,12 +67,8 @@ prompts:
 # ---------------------------------------------------------------------------
 retrieval:
   fusion:
-    method: rrf               # reciprocal_rank_fusion | weighted_score | round_robin
-    rrf_k: 60                 # RRF 常数，越大排名越均匀
-    weights:                  # 加权融合的权重（仅 weighted_score 模式使用）
-      es_keyword: 0.3
-      es_vector: 0.4
-      pgvector: 0.3
+    method: rrf               # reciprocal_rank_fusion
+    rrf_k: 60
 
   rerank:
     enabled: true
@@ -108,11 +104,6 @@ elasticsearch:
         type: text
         analyzer: ik_max_word_analyzer
         search_analyzer: ik_smart_analyzer
-      embedding:
-        type: dense_vector
-        dims: 1024
-        index: true
-        similarity: cosine
       doc_id:
         type: keyword
       doc_title:

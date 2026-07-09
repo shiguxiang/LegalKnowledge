@@ -34,7 +34,7 @@
 
 RAG 做的事情一模一样:
   1. 理解问题 → 指代消解 + 向量化
-  2. 翻法条书 → ES 关键词 + ES 语义 + pgvector 三路检索
+  2. 翻法条书 → ES 关键词 + ES 语义 + pgvector 双路检索
   3. 对比判断 → RRF 粗排 + Cross-Encoder 精排
   4. 给出答案 → 返回 Top-K 文档给 LLM 生成
 ```
@@ -68,8 +68,8 @@ RAG 做的事情一模一样:
          ┌───────────┼───────────┐
          ▼           ▼           ▼
 ┌──────────┐ ┌──────────┐ ┌──────────┐
-│ ES BM25  │ │ ES kNN   │ │ pgvector │
-│ 关键词    │ │ 语义向量  │ │ HNSW     │
+│ ES BM25  │ │ pgvector │
+│ 关键词    │ │ HNSW     │
 │ 检索     │ │ 检索     │ │ 检索     │
 │          │ │          │ │          │
 │ "第232条"│ │ "杀人→   │ │ 余弦距离  │
@@ -83,7 +83,7 @@ RAG 做的事情一模一样:
 ┌──────────────────────────────────────────────────┐
 │ STEP 2: RRF 粗排 (base.py: reciprocal_rank_fusion)│
 │                                                   │
-│ 三路结果 → 按排名融合 → 取 top_k * 3 条            │
+│ 双路结果 → 按排名融合 → 取 top_k * 3 条            │
 │ ★ 只看排名位置，不关心分数绝对值                   │
 └────────────────────┬─────────────────────────────┘
                      │
@@ -118,11 +118,10 @@ def reciprocal_rank_fusion(
 
 **面试必问: 为什么用 RRF 而不是直接加权求和？**
 
-答案就一句话: **三路检索的分数量纲不同，不能直接加。**
+答案就一句话: **双路检索的分数量纲不同，不能直接加。**
 
 ```
 ES BM25 分数:  23.5   (词频统计, 范围 0~100+)
-ES kNN 分数:   0.87   (余弦相似度, 范围 0~1)
 pgvector 分数: 0.92   (余弦相似度, 范围 0~1)
 
 如果直接加权:
@@ -146,7 +145,7 @@ pgvector 分数: 0.92   (余弦相似度, 范围 0~1)
 
 # 另一条法条只在 ES 关键词中排第 2:
 #   总分 = 1/(60+2) = 0.01613
-#   明显低于三路都命中的那条
+#   明显低于双路都命中的那条
 ```
 
 **k=60 是怎么来的？**
@@ -171,7 +170,7 @@ pgvector 分数: 0.92   (余弦相似度, 范围 0~1)
 ```
 
 **为什么用 chunk_id 做去重而不是内容？**
-- 同一法条可能被三路检索都命中
+- 同一法条可能被双路检索都命中
 - chunk_id 是全局唯一的（如 "刑法_art232"）
 - 用 id 去重比用内容去重快得多（O(1) vs O(n)）
 
@@ -239,7 +238,7 @@ query_embedding = await self._embed_query(processed_question)
 ```
 注意这里用的是处理后的 `processed_question`，不是原始 `question`。
 
-**Step 3: 三路并行检索**
+**Step 3: 双路并行检索**
 ```python
 tasks = []
 if self._es_client:
@@ -254,7 +253,7 @@ raw_results = await asyncio.gather(*tasks, return_exceptions=True)
 
 **面试重点: 为什么用 `asyncio.gather` + `return_exceptions=True`？**
 
-1. `asyncio.gather` 让三路检索并行执行——总耗时 ≈ 最慢的那一路，而不是三路之和
+1. `asyncio.gather` 让双路检索并行执行——总耗时 ≈ 最慢的那一路，而不是双路之和
 2. `return_exceptions=True` 让某一路挂了不影响其他路——又是优雅降级
 
 **Step 4-5: RRF + Rerank**
@@ -274,15 +273,15 @@ RRF 取 30 条 → Cross-Encoder 重新打分 → 取 top 10
 
 ---
 
-### 3.4 三路检索对比
+### 3.4 双路检索对比
 
-| | ES BM25 关键词 | ES kNN 语义 | pgvector HNSW |
-|---|---|---|---|
-| **原理** | 词频-逆文档频率 | dense_vector 余弦相似度 | HNSW 图 ANN 检索 |
-| **分词** | ik_max_word (细粒度) | 不需要分词（向量化） | 不需要分词 |
-| **优势** | 精确法条号匹配 "第232条" | 语义理解 "把人杀了"→故意杀人 | 独立于 ES，冗余保障 |
-| **劣势** | 同义词盲区 | 精确编号匹配不如 BM25 | 需要单独维护 |
-| **分数范围** | 0~100+ | 0~1 | 0~1 |
+| | ES BM25 关键词 | pgvector HNSW |
+|---|---|---|
+| **原理** | 词频-逆文档频率 | HNSW 图 ANN 检索 |
+| **分词** | ik_max_word (细粒度) | 不需要分词（向量化） |
+| **优势** | 精确法条号匹配 "第232条" | 语义理解 "把人杀了"→故意杀人 |
+| **劣势** | 同义词盲区 | 精确编号匹配不如 BM25 |
+| **分数范围** | 0~100+ | 0~1 |
 
 **面试追问: 为什么 ES 要用 ik_max_word（细粒度）做索引，用 ik_smart（粗粒度）做搜索？**
 
@@ -394,7 +393,7 @@ RAG (Retrieval-Augmented Generation) 是在 LLM 生成答案之前，先从知�
 **标准答案:**
 三点关键区别:
 
-1. **多路检索 + RRF 融合**: 不是单一的向量检索，而是 ES 关键词 + ES 语义 + pgvector 三路并行，用 RRF 融合。解决了单一向量检索对精确法条编号不敏感的问题。
+1. **多路检索 + RRF 融合**: 不是单一的向量检索，而是 ES 关键词 + ES 语义 + pgvector 双路并行，用 RRF 融合。解决了单一向量检索对精确法条编号不敏感的问题。
 
 2. **Cross-Encoder Rerank**: RRF 是粗排，Cross-Encoder 是精排。法律条文的语义差异很细微，"故意杀人"和"过失致人死亡"在粗排中分数接近，只有 Cross-Encoder 能精确区分。
 
@@ -405,7 +404,7 @@ RAG (Retrieval-Augmented Generation) 是在 LLM 生成答案之前，先从知�
 **标准答案:**
 三个原因:
 
-1. **能力互补**: ES 的 BM25 擅长精确关键词匹配（"第232条" → 精确命中），dense_vector 擅长语义匹配（"把人杀了" → 理解"故意杀人"）。pgvector 作为第三路冗余。
+1. **能力互补**: ES 的 BM25 擅长精确关键词匹配（"第232条" → 精确命中），dense_vector 擅长语义匹配（"把人杀了" → 理解"故意杀人"）。pgvector 作为第双路冗余。
 
 2. **容错性**: 如果一个引擎挂了，另一个还能继续服务。RRF 的 `return_exceptions=True` 保证了优雅降级。
 
@@ -449,8 +448,8 @@ bge-m3 是目前中文法律文本效果最好的开源 Embedding 模型之一�
 ### 追问1: "为什么要用 async/await？FastAPI 同步也能跑啊"
 
 **防御:**
-- 三路检索是 I/O 密集操作（ES 查询、pgvector 查询）
-- 用 `asyncio.gather` 并行执行三路，总耗时 ≈ max(三路)，而不是 sum(三路)
+- 双路检索是 I/O 密集操作（ES 查询、pgvector 查询）
+- 用 `asyncio.gather` 并行执行双路，总耗时 ≈ max(双路)，而不是 sum(双路)
 - 在高并发下，async 能复用同一个线程处理多个请求，不会因为一个请求在等 I/O 而阻塞其他请求
 
 ### 追问2: "为什么不直接用 LangChain 的 RetrievalQA？"
@@ -492,7 +491,7 @@ cache_key = f"rag:{hashlib.md5(processed_question.encode()).hexdigest()}"
 
 | 文件 | 行数 | 一句话职责 |
 |---|---|---|
-| `base.py` | 531 | 主检索管道: 消解→三路检索→RRF→Rerank→缓存 |
+| `base.py` | 531 | 主检索管道: 消解→双路检索→RRF→Rerank→缓存 |
 | `rerank.py` | 221 | Cross-Encoder 精排 + LLM 精排备选 |
 | `query_processor.py` | 194 | 规则归一化 + LLM 指代消解 |
 | `local_store.py` | ~200 | FAISS 本地开发模式，0 外部依赖 |

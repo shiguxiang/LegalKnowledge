@@ -37,7 +37,7 @@
 │  RAG 检索管道                            │
 │                                          │
 │  指代消解 → bge-m3 向量化                  │
-│  → ES BM25 + ES kNN + pgvector 三路检索   │
+│  → ES BM25 关键词 + pgvector 向量双路检索  │
 │  → RRF 粗排 → Cross-Encoder 精排         │
 │  → Top-K 法条原文                         │
 └─────────────────────────────────────────┘
@@ -50,7 +50,7 @@
 ## ✨ 功能特性
 
 - **🧠 Agent 自主决策**: LangGraph ReAct 循环，LLM 决定何时调用工具、调用哪个、调用多少次
-- **🔍 多路检索 + 精排**: ES 关键词 + ES 语义向量 + pgvector 三路并行，RRF 融合后 Cross-Encoder 精排
+- **🔍 双路检索 + 精排**: ES 关键词 (BM25) + pgvector 向量 (HNSW) 双路并行，RRF 融合后 Cross-Encoder 精排
 - **📝 法条精确引用**: 答案附带法律名称 + 条款编号 + 原文引用，可追溯可验证
 - **💬 流式对话**: SSE 实时推送，Agent 思考过程和工具调用全程可视化
 - **📚 法律文档解析**: 自研 .docx 解析器，识别"编→章→节→条"层级 + 中文数字转换
@@ -173,7 +173,7 @@ legal-rag-agent/
 │   ├── core/logging.py          JSON 结构化日志
 │   ├── graph/graph.py           Agent 编排 (ReAct + 流式 + 容错)
 │   ├── rag/
-│   │   ├── base.py              检索管道 (消解→三路检索→RRF→精排)
+│   │   ├── base.py              检索管道 (消解→双路检索→RRF→精排)
 │   │   ├── rerank.py            Cross-Encoder + LLM 精排
 │   │   ├── query_processor.py   指代消解 + 术语归一化
 │   │   └── local_store.py       FAISS 本地开发模式
@@ -189,8 +189,9 @@ legal-rag-agent/
 │   ├── ingest.py                向量化 + ES/pgvector 双写
 │   └── update_pipeline.py       增量更新 (MD5 变更检测)
 │
-├── evaluation/                  评测框架 + 10 条用例
+├── evaluation/                  评测框架（检索 + 答案 + 工具调用）
 ├── tests/                       单元测试
+├── app/mcp_server.py            MCP Server (4 个标准化工具)
 └── docker/                      PG 初始化 SQL
 ```
 
@@ -223,14 +224,49 @@ legal-rag-agent/
 
 ---
 
-## 🧪 评测
+## 🧪 评测体系
+
+三层评测体系：
 
 ```bash
-python evaluation/evaluator.py              # 全部用例
-python evaluation/evaluator.py --category 刑事  # 按类别筛选
+# 检索质量 (Recall@K / MRR / NDCG@K)
+python evaluation/evaluator.py --mode retrieval
+
+# 答案质量 (法条引用准确率 / 关键词覆盖 / LLM-as-Judge)
+python evaluation/evaluator.py --mode answer
+
+# 全部指标
+python evaluation/evaluator.py --category 刑事 --output report.json
 ```
 
-评测指标: Recall@K · MRR · 法条引用准确率 · 关键词覆盖率
+| 指标层 | 指标 | 说明 |
+|---|---|---|
+| 检索质量 | Recall@5/10, MRR, NDCG@5 | 法条是否被召回、排在什么位置 |
+| 答案质量 | 引用准确率, 关键词覆盖, LLM 综合分 | 答案是否准确引用法条 |
+| 工具调用 | 工具选择正确率, 平均调用次数 | Agent 是否选了正确的工具 |
+
+## 🔌 MCP Server
+
+支持 [Model Context Protocol](https://modelcontextprotocol.io)，将法律工具标准化为 MCP 接口：
+
+```bash
+python app/mcp_server.py
+```
+
+任何兼容 MCP 的客户端（Claude Desktop、Continue、Cursor 等）均可使用本项目工具。
+
+```json
+// ~/.claude/claude_desktop_config.json
+{
+  "mcpServers": {
+    "legal-knowledge": {
+      "command": "python",
+      "args": ["app/mcp_server.py"],
+      "cwd": "/path/to/legal-rag-agent"
+    }
+  }
+}
+```
 
 ---
 
