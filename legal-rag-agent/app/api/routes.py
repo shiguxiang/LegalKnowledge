@@ -125,8 +125,19 @@ async def health_check():
 
 @router.post("/ask", response_model=AskResponse)
 async def ask_question(request: AskRequest, orchestrator=Depends(get_orchestrator)):
-    """非流式问答 — 等待 Agent 完全结束后返回。"""
+    """非流式问答 — 安全护栏 + Agent + 事实校验。"""
     session_id, history = await _get_or_create_session(request.session_id)
+
+    # ---- 输入端安全护栏 ----
+    from app.middleware.content_guard import guard_input
+
+    guard_result = await guard_input(request.question)
+    if not guard_result.passed:
+        logger.warning("[%s] 输入被拦截: %s", session_id, guard_result.reason)
+        return AskResponse(
+            answer=guard_result.reason,
+            session_id=session_id,
+        )
 
     logger.info("[%s] 问题: '%s' (历史 %d 条)", session_id, request.question[:60], len(history))
 
@@ -134,6 +145,17 @@ async def ask_question(request: AskRequest, orchestrator=Depends(get_orchestrato
         question=request.question,
         chat_history=history,
     )
+
+    # ---- 输出端事实校验 ----
+    from app.services.fact_checker import check_facts, NO_EVIDENCE_REFUSAL
+
+    fact_result = check_facts(
+        result.get("answer", ""),
+        result.get("messages", []),  # 从 Agent 结果中提取检索文档
+    )
+    if not fact_result.passed and fact_result.unverified_claims:
+        logger.warning("事实校验未通过，触发拒答: %s", fact_result.unverified_claims[:2])
+        result["answer"] = NO_EVIDENCE_REFUSAL
 
     # 存储本轮对话
     await _save_to_session(session_id, "user", request.question)
