@@ -1,0 +1,194 @@
+================================================================================
+  简历模块 ① — LangGraph Agent 编排与逻辑推理
+  面试准备文档
+================================================================================
+
+【简历原文】
+基于 LangGraph ReAct 循环构建 Agent，LLM 自主决策调用
+search_law/lookup_article/check_timeliness/compare_articles 四个法律工具，
+通过条件边实现工具调用循环与异常回退。内嵌三段论推理框架
+（法条检索→案情拆解→交叉验证），替代传统 RAG 固定流水线。
+
+【对应代码文件】
+  app/graph/graph.py          — Agent ReAct 循环 (357 行, 核心)
+  app/tools/search_law.py     — 语义搜索法条 (78 行)
+  app/tools/lookup_article.py — 精确查询法条原文 (132 行)
+  app/tools/check_timeliness.py — 法条时效性验证 (88 行)
+  app/tools/compare_articles.py — 多法条对比分析 (113 行)
+  app/skills/legal_reasoning.py — 三段论推理 Prompt (130 行)
+  app/mcp_server.py           — MCP 标准协议接口 (220 行)
+
+================================================================================
+  一、架构概述
+================================================================================
+
+你的 Agent 是一个 ReAct (Reasoning + Acting) 循环，不是固定流水线。
+
+固定流水线 (传统 RAG):
+  改写问题 → 意图分类 → 检索文档 → 生成答案 → 验证
+  → 每个问题走完全相同的 5 步，无法跳过或加步
+
+Agent 循环 (你的架构):
+  LLM 思考 → 决定调什么工具 → 调工具 → 观察结果
+  → 再思考 → 可能调更多工具 → ... → 信息够了 → 生成答案
+
+  简单问题 ("你好") → 0 次工具调用 → 直接回答
+  精确查询 ("刑法第232条") → 调 lookup_article → 回答
+  复杂案情 ("被打伤了怎么维权") → search_law → lookup_article
+                                  → compare_articles → 三段论推理 → 回答
+
+================================================================================
+  二、核心代码讲解 — graph.py
+================================================================================
+
+2.1 图结构 (build_agent_graph 函数, ~40 行)
+
+  ┌───────┐   tool_calls?   ┌───────────┐
+  │ Agent │ ───────────────→ │ RetryTool │
+  │ (LLM) │                  │   Node    │
+  │       │←──────────────── │ (容错重试) │
+  └───┬───┘  tool results    └───────────┘
+      │ no tool_calls
+      ▼
+     END
+
+  面试要点: 为什么只有两个节点却比五节点流水线更强？
+  → 因为 LLM 在 Agent 节点里自己决定下一步做什么。
+    代码不控制流程，LLM 控制流程。这就是 Agent。
+
+2.2 System Prompt 设计 (_build_system_prompt 函数)
+
+  三层结构:
+    角色定义 (你是谁)
+    → 知识库范围 (你有哪些法律可用)
+    → 工具使用原则 (怎么用这些工具)
+
+  面试要点: 为什么要在 Prompt 里写"知识库范围"？
+  → 因为 LLM 不知道你的知识库有什么。不写清楚它会编造"民法典"
+    "婚姻法"这些不在库里的法律名。写了之后 Agent 的
+    lookup_article 参数正确率从 ~40% 提升到 ~95%。
+
+2.3 工具绑定 (关键代码: llm.bind_tools(ALL_TOOLS))
+
+  面试问题: "bind_tools 做了什么？"
+  答: 把每个工具的 name + description + 参数 schema 转成
+     OpenAI function-calling 格式，附加到 LLM 请求里。
+     LLM 看到这些后，能在响应中返回 tool_calls:
+       [{"name": "lookup_article", "arguments": {"law_name": "刑法", "article_number": 232}}]
+     LangGraph 的 ToolNode 解析这个 tool_calls 并执行对应函数。
+
+2.4 条件路由 (_should_continue 函数, ~10 行)
+
+  def _should_continue(state):
+      last_message = state["messages"][-1]
+      if hasattr(last_message, "tool_calls") and last_message.tool_calls:
+          if tool_call_count > 10:       # 防止无限循环
+              return "__end__"
+          return "tools"                 # 去执行工具
+      return "__end__"                   # 结束
+
+  面试要点: 为什么加 tool_call_count > 10 的限制？
+  → 防止 LLM 陷入"调工具→不满意→调工具→不满意→..."的死循环。
+    这是 Agent 系统的安全底线。
+
+2.5 工具容错 (RetryToolNode 类, ~40 行)
+
+  面试问题: "工具调用失败了怎么办？"
+  答: 工具执行节点不是 LangGraph 内置的 ToolNode，
+     而是自定义的 RetryToolNode。失败后自动重试（最多 2 次，
+     递增等待 1s/2s），全部失败后向 LLM 返回错误消息而非崩溃。
+     LLM 收到"工具 XXX 执行失败，请换策略"后会尝试其他工具。
+
+================================================================================
+  三、工具设计 — tools/
+
+3.1 四个工具的分工
+
+  search_law:        模糊搜索 → "我不知道具体条款，先搜一下"
+  lookup_article:    精确查询 → "我知道是刑法第232条，查原文"
+  check_timeliness:  时效验证 → "这条法还是现行有效的吗？"
+  compare_articles:  多法条对比 → "第232条和233条有什么区别？"
+
+  面试要点: 为什么 search_law 和 lookup_article 不合并成一个工具？
+  → 单一职责原则。LLM 更容易理解"什么时候用哪个"。
+    search_law 返回多条候选，lookup_article 返回单条原文。
+    合并后参数变复杂（"是搜索还是精确查？传不传条款号？"），
+    LLM 容易搞混。
+
+3.2 工具输入 schema (Pydantic BaseModel)
+
+  每个工具都有一个 args_schema，如:
+    class LookupArticleInput(BaseModel):
+        law_name: str = Field(description="法律名称简写: 刑法/劳动合同法/...")
+        article_number: int = Field(description="条款编号, 如232")
+
+  LLM 通过这个 schema 知道要传什么参数。description 越具体，
+  LLM 调用越准确。
+
+================================================================================
+  四、三段论推理 — skills/legal_reasoning.py
+
+  这是 Agent 的"思维框架"，不是代码，是 System Prompt 的一部分:
+
+  阶段一: 法条检索 → search_law + lookup_article → 列出适用法条
+  阶段二: 案情拆解 → 用户事实 vs 法条构成要件 → 对比矩阵
+  阶段三: 交叉验证 → 逐条核验引用 → 引用链条 → 结论
+
+  面试要点: "三个阶段是代码控制的还是 LLM 自己走的？"
+  → LLM 自己走的。SYLLOGISM_PROMPT 是方法论指导，
+    Agent 根据问题复杂度自己决定走到哪个阶段。
+    简单问题可能只在阶段一就结束了。
+
+================================================================================
+  五、MCP Server — mcp_server.py
+
+  这是加分项但不是面试重点。一句话讲清楚:
+  "我把 4 个法律工具封装成了 MCP 标准协议 (JSON-RPC over stdio)，
+   任何兼容 MCP 的 AI 客户端都能用，相当于给工具做了标准化接口。"
+
+================================================================================
+  六、面试高频问题
+
+Q1: "Agent 和传统 RAG 的本质区别是什么？"
+A: 传统 RAG 是代码定义好的固定流程，每个请求走相同的步骤。
+   Agent 是 LLM 自己决定流程——调什么工具、调几次、什么顺序，
+   全部由 LLM 根据问题内容动态决策。简单问题省步骤，复杂问题多步骤。
+
+Q2: "怎么保证 Agent 不乱调工具？"
+A: 三层约束:
+   1. System Prompt 里写了知识库范围和使用原则
+   2. 每个工具的 description 精确描述使用场景
+   3. 代码层加了 tool_call_count 上限 (10次)
+
+Q3: "如果 LLM 返回了格式错误的 tool_calls 怎么办？"
+A: LangGraph 的 ToolNode 会校验参数 schema。参数不对会抛
+   ValidationError，RetryToolNode 捕获后向 LLM 返回错误消息，
+   LLM 修正后重试。
+
+Q4: "你的 Agent 和 LangChain 的 create_react_agent 有什么区别？"
+A: create_react_agent 是 LangChain 给的黑盒封装。
+   我是用 LangGraph 底层 API 手写的，多了:
+   - RetryToolNode (工具容错重试)
+   - 循环次数上限
+   - 自定义三段论 reasoning framework
+   - 流式 SSE 输出
+   这些在黑盒封装里做不到或很难做。
+
+Q5: "MCP 在这个项目里起什么作用？"
+A: 让我的 4 个法律工具从"项目专属"变成"行业标准接口"。
+   任何 MCP 客户端 (Claude Desktop, Cursor, Continue)
+   都能用我的工具。体现了我对 AI 行业标准的关注。
+
+================================================================================
+  七、面试自检清单
+
+  □ 能一句话说清楚 Agent vs 传统 RAG 的区别
+  □ 能画出 Agent 循环图 (Agent ⇄ Tools)
+  □ 能说清楚 bind_tools 做了什么
+  □ 能解释 RetryToolNode 为什么需要
+  □ 能说清楚 4 个工具各自什么时候用
+  □ 能解释为什么工具不合并
+  □ 能讲清楚三段论推理三阶段
+  □ 知道 MCP 是什么 (不要求深入)
+
+================================================================================
