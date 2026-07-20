@@ -1,0 +1,1104 @@
+{
+  "test_cases": [
+    {
+      "id": "div_中华人民共和国刑法_208",
+      "question": "中华人民共和国刑法的第二百零八条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第二百零八条"
+      ],
+      "expected_answer_contains": [
+        "非法购买增值税专用发票或者购买伪造的增值"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_50",
+      "question": "中华人民共和国刑法的第五十条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第五十条"
+      ],
+      "expected_answer_contains": [
+        "判处死刑缓期执行的，在死刑缓期执行期间，"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国劳动合同法_59",
+      "question": "中华人民共和国劳动合同法的第五十九条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国劳动合同法_第五十九条"
+      ],
+      "expected_answer_contains": [
+        "劳务派遣单位派遣劳动者应当与接受以劳务派"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_449",
+      "question": "中华人民共和国刑法的第四百四十九条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第四百四十九条"
+      ],
+      "expected_answer_contains": [
+        "在战时，对被判处三年以下有期徒刑没有现实"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_406",
+      "question": "中华人民共和国刑法的第四百零六条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第四百零六条"
+      ],
+      "expected_answer_contains": [
+        "国家机关工作人员在签订、履行合同过程中，"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_258",
+      "question": "中华人民共和国刑法的第二百五十八条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第二百五十八条"
+      ],
+      "expected_answer_contains": [
+        "有配偶而重婚的，或者明知他人有配偶而与之"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_190",
+      "question": "中华人民共和国刑法的第一百九十条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百九十条"
+      ],
+      "expected_answer_contains": [
+        "公司、企业或者其他单位，违反国家规定，擅"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_人间传染的高致病性病原微生物实验活动审批管理办法_9",
+      "question": "人间传染的高致病性病原微生物的第九条主要规定了什么内容？",
+      "expected_articles": [
+        "人间传染的高致病性病原微生物实验活动审批管理办法_第九条"
+      ],
+      "expected_answer_contains": [
+        "申请开展《目录》规定的应当在三级、四级实"
+      ],
+      "category": "综合"
+    },
+    {
+      "id": "div_中华人民共和国刑法_163",
+      "question": "中华人民共和国刑法的第一百六十三条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百六十三条"
+      ],
+      "expected_answer_contains": [
+        "公司、企业或者其他单位的工作人员，利用职"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_262",
+      "question": "中华人民共和国民事诉讼法的第二百六十二条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第二百六十二条"
+      ],
+      "expected_answer_contains": [
+        "在执行中，需要办理有关财产权证照转移手续"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_64",
+      "question": "中华人民共和国刑法的第六十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第六十四条"
+      ],
+      "expected_answer_contains": [
+        "犯罪分子违法所得的一切财物，应当予以追缴"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_60",
+      "question": "中华人民共和国刑法的第六十条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第六十条"
+      ],
+      "expected_answer_contains": [
+        "没收财产以前犯罪分子所负的正当债务，需要"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_175",
+      "question": "中华人民共和国刑法的第一百七十五条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百七十五条"
+      ],
+      "expected_answer_contains": [
+        "以转贷牟利为目的，套取金融机构信贷资金高"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_397",
+      "question": "中华人民共和国刑法的第三百九十七条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第三百九十七条"
+      ],
+      "expected_answer_contains": [
+        "国家机关工作人员滥用职权或者玩忽职守，致"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_424",
+      "question": "中华人民共和国刑法的第四百二十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第四百二十四条"
+      ],
+      "expected_answer_contains": [
+        "战时临阵脱逃的，处三年以下有期徒刑；情节"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国社会救助法_5",
+      "question": "中华人民共和国社会救助法的第五条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国社会救助法_第五条"
+      ],
+      "expected_answer_contains": [
+        "乡镇人民政府、街道办事处依法做好社会救助"
+      ],
+      "category": "社会保障"
+    },
+    {
+      "id": "div_中华人民共和国刑法_53",
+      "question": "中华人民共和国刑法的第五十三条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第五十三条"
+      ],
+      "expected_answer_contains": [
+        "罚金在判决指定的期限内一次或者分期缴纳。"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_359",
+      "question": "中华人民共和国刑法的第三百五十九条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第三百五十九条"
+      ],
+      "expected_answer_contains": [
+        "引诱、容留、介绍他人卖淫的，处五年以下有"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_257",
+      "question": "中华人民共和国民事诉讼法的第二百五十七条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第二百五十七条"
+      ],
+      "expected_answer_contains": [
+        "被查封的财产，执行员可以指定被执行人负责"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_400",
+      "question": "中华人民共和国刑法的第四百条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第四百条"
+      ],
+      "expected_answer_contains": [
+        "司法工作人员私放在押的犯罪嫌疑人、被告人"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国监狱法_11",
+      "question": "中华人民共和国监狱法的第十一条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国监狱法_第十一条"
+      ],
+      "expected_answer_contains": [
+        "监狱的设置、撤销、迁移，由国务院司法行政"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国劳动合同法_65",
+      "question": "中华人民共和国劳动合同法的第六十五条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国劳动合同法_第六十五条"
+      ],
+      "expected_answer_contains": [
+        "被派遣劳动者可以依照本法第三十六条、第三"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_14",
+      "question": "中华人民共和国刑法的第十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第十四条"
+      ],
+      "expected_answer_contains": [
+        "明知自己的行为会发生危害社会的结果，并且"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_289",
+      "question": "中华人民共和国刑法的第二百八十九条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第二百八十九条"
+      ],
+      "expected_answer_contains": [
+        "聚众“打砸抢”，致人伤残、死亡的，依照本"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_263",
+      "question": "中华人民共和国民事诉讼法的第二百六十三条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第二百六十三条"
+      ],
+      "expected_answer_contains": [
+        "对判决、裁定和其他法律文书指定的行为，被"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_94",
+      "question": "中华人民共和国民事诉讼法的第九十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第九十四条"
+      ],
+      "expected_answer_contains": [
+        "代为转交的机关、单位收到诉讼文书后，必须"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_284",
+      "question": "中华人民共和国刑法的第二百八十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第二百八十四条"
+      ],
+      "expected_answer_contains": [
+        "之一　在法律规定的国家考试中，组织作弊的"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_390",
+      "question": "中华人民共和国刑法的第三百九十条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第三百九十条"
+      ],
+      "expected_answer_contains": [
+        "之一　为谋取不正当利益，向国家工作人员的"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_87",
+      "question": "中华人民共和国民事诉讼法的第八十七条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第八十七条"
+      ],
+      "expected_answer_contains": [
+        "送达诉讼文书必须有送达回证，由受送达人在"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_173",
+      "question": "中华人民共和国刑法的第一百七十三条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百七十三条"
+      ],
+      "expected_answer_contains": [
+        "变造货币，数额较大的，处三年以下有期徒刑"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_176",
+      "question": "中华人民共和国民事诉讼法的第一百七十六条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第一百七十六条"
+      ],
+      "expected_answer_contains": [
+        "第二审人民法院对上诉案件应当开庭审理。经"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_180",
+      "question": "中华人民共和国刑法的第一百八十条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百八十条"
+      ],
+      "expected_answer_contains": [
+        "证券、期货交易内幕信息的知情人员或者非法"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_133",
+      "question": "中华人民共和国民事诉讼法的第一百三十三条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第一百三十三条"
+      ],
+      "expected_answer_contains": [
+        "人民法院派出人员进行调查时，应当向被调查"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_102",
+      "question": "中华人民共和国民事诉讼法的第一百零二条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第一百零二条"
+      ],
+      "expected_answer_contains": [
+        "调解未达成协议或者调解书送达前一方反悔的"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国劳动合同法_37",
+      "question": "中华人民共和国劳动合同法的第三十七条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国劳动合同法_第三十七条"
+      ],
+      "expected_answer_contains": [
+        "劳动者提前三十日以书面形式通知用人单位，"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_87",
+      "question": "中华人民共和国刑法的第八十七条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第八十七条"
+      ],
+      "expected_answer_contains": [
+        "犯罪经过下列期限不再追诉：\n（一）法定最"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国监狱法_32",
+      "question": "中华人民共和国监狱法的第三十二条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国监狱法_第三十二条"
+      ],
+      "expected_answer_contains": [
+        "罪犯被交付执行刑罚时，公安机关应当将下列"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国社会救助法_69",
+      "question": "中华人民共和国社会救助法的第六十九条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国社会救助法_第六十九条"
+      ],
+      "expected_answer_contains": [
+        "县级以上人民政府及其社会救助管理部门应当"
+      ],
+      "category": "社会保障"
+    },
+    {
+      "id": "div_中华人民共和国刑法_232",
+      "question": "中华人民共和国刑法的第二百三十二条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第二百三十二条"
+      ],
+      "expected_answer_contains": [
+        "故意杀人的，处死刑、无期徒刑或者十年以上"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_173",
+      "question": "中华人民共和国民事诉讼法的第一百七十三条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第一百七十三条"
+      ],
+      "expected_answer_contains": [
+        "上诉状应当通过原审人民法院提出，并按照对"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_148",
+      "question": "中华人民共和国刑法的第一百四十八条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百四十八条"
+      ],
+      "expected_answer_contains": [
+        "生产不符合卫生标准的化妆品，或者销售明知"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_人间传染的高致病性病原微生物实验活动审批管理办法_23",
+      "question": "人间传染的高致病性病原微生物的第二十三条主要规定了什么内容？",
+      "expected_articles": [
+        "人间传染的高致病性病原微生物实验活动审批管理办法_第二十三条"
+      ],
+      "expected_answer_contains": [
+        "一级、二级实验室仅可从事《目录》规定的可"
+      ],
+      "category": "综合"
+    },
+    {
+      "id": "div_中华人民共和国劳动合同法_96",
+      "question": "中华人民共和国劳动合同法的第九十六条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国劳动合同法_第九十六条"
+      ],
+      "expected_answer_contains": [
+        "事业单位与实行聘用制的工作人员订立、履行"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_138",
+      "question": "中华人民共和国民事诉讼法的第一百三十八条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第一百三十八条"
+      ],
+      "expected_answer_contains": [
+        "人民法院审理民事案件，根据需要进行巡回审"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_346",
+      "question": "中华人民共和国刑法的第三百四十六条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第三百四十六条"
+      ],
+      "expected_answer_contains": [
+        "单位犯本节第三百三十八条至第三百四十五条"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_133",
+      "question": "中华人民共和国刑法的第一百三十三条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百三十三条"
+      ],
+      "expected_answer_contains": [
+        "之二　对行驶中的公共交通工具的驾驶人员使"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_92",
+      "question": "中华人民共和国刑法的第九十二条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第九十二条"
+      ],
+      "expected_answer_contains": [
+        "本法所称公民私人所有的财产，是指下列财产"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_414",
+      "question": "中华人民共和国刑法的第四百一十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第四百一十四条"
+      ],
+      "expected_answer_contains": [
+        "对生产、销售伪劣商品犯罪行为负有追究责任"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国劳动合同法_88",
+      "question": "中华人民共和国劳动合同法的第八十八条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国劳动合同法_第八十八条"
+      ],
+      "expected_answer_contains": [
+        "用人单位有下列情形之一的，依法给予行政处"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_150",
+      "question": "中华人民共和国刑法的第一百五十条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百五十条"
+      ],
+      "expected_answer_contains": [
+        "单位犯本节第一百四十条至第一百四十八条规"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_187",
+      "question": "中华人民共和国刑法的第一百八十七条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百八十七条"
+      ],
+      "expected_answer_contains": [
+        "银行或者其他金融机构的工作人员吸收客户资"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国监狱法_20",
+      "question": "中华人民共和国监狱法的第二十条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国监狱法_第二十条"
+      ],
+      "expected_answer_contains": [
+        "监狱人民警察应当对党忠诚、服务人民、执法"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_145",
+      "question": "中华人民共和国民事诉讼法的第一百四十五条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第一百四十五条"
+      ],
+      "expected_answer_contains": [
+        "法庭辩论终结，应当依法作出判决。判决前能"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_293",
+      "question": "中华人民共和国刑法的第二百九十三条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第二百九十三条"
+      ],
+      "expected_answer_contains": [
+        "之一　有下列情形之一，催收高利放贷等产生"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_156",
+      "question": "中华人民共和国民事诉讼法的第一百五十六条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第一百五十六条"
+      ],
+      "expected_answer_contains": [
+        "人民法院审理案件，其中一部分事实已经清楚"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_125",
+      "question": "中华人民共和国民事诉讼法的第一百二十五条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第一百二十五条"
+      ],
+      "expected_answer_contains": [
+        "当事人起诉到人民法院的民事纠纷，适宜调解"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_381",
+      "question": "中华人民共和国刑法的第三百八十一条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第三百八十一条"
+      ],
+      "expected_answer_contains": [
+        "战时拒绝军事征收、征用，情节严重的，处三"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国劳动合同法_42",
+      "question": "中华人民共和国劳动合同法的第四十二条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国劳动合同法_第四十二条"
+      ],
+      "expected_answer_contains": [
+        "劳动者有下列情形之一的，用人单位不得依照"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_135",
+      "question": "中华人民共和国刑法的第一百三十五条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百三十五条"
+      ],
+      "expected_answer_contains": [
+        "之一　举办大型群众性活动违反安全管理规定"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_308",
+      "question": "中华人民共和国刑法的第三百零八条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第三百零八条"
+      ],
+      "expected_answer_contains": [
+        "对证人进行打击报复的，处三年以下有期徒刑"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国社会救助法_64",
+      "question": "中华人民共和国社会救助法的第六十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国社会救助法_第六十四条"
+      ],
+      "expected_answer_contains": [
+        "县级人民政府应当建立社会救助“一门受理、"
+      ],
+      "category": "社会保障"
+    },
+    {
+      "id": "div_中华人民共和国刑法_294",
+      "question": "中华人民共和国刑法的第二百九十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第二百九十四条"
+      ],
+      "expected_answer_contains": [
+        "组织、领导黑社会性质的组织的，处七年以上"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国监狱法_38",
+      "question": "中华人民共和国监狱法的第三十八条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国监狱法_第三十八条"
+      ],
+      "expected_answer_contains": [
+        "罪犯不得携带子女在监狱内服刑。"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_175",
+      "question": "中华人民共和国民事诉讼法的第一百七十五条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第一百七十五条"
+      ],
+      "expected_answer_contains": [
+        "第二审人民法院应当对上诉请求的有关事实和"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国劳动合同法_48",
+      "question": "中华人民共和国劳动合同法的第四十八条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国劳动合同法_第四十八条"
+      ],
+      "expected_answer_contains": [
+        "用人单位违反本法规定解除或者终止劳动合同"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_399",
+      "question": "中华人民共和国刑法的第三百九十九条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第三百九十九条"
+      ],
+      "expected_answer_contains": [
+        "司法工作人员徇私枉法、徇情枉法，对明知是"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_62",
+      "question": "中华人民共和国民事诉讼法的第六十二条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第六十二条"
+      ],
+      "expected_answer_contains": [
+        "委托他人代为诉讼，必须向人民法院提交由委"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_113",
+      "question": "中华人民共和国刑法的第一百一十三条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百一十三条"
+      ],
+      "expected_answer_contains": [
+        "本章上述危害国家安全罪行中，除第一百零三"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_417",
+      "question": "中华人民共和国刑法的第四百一十七条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第四百一十七条"
+      ],
+      "expected_answer_contains": [
+        "有查禁犯罪活动职责的国家机关工作人员，向"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_44",
+      "question": "中华人民共和国民事诉讼法的第四十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第四十四条"
+      ],
+      "expected_answer_contains": [
+        "合议庭的审判长由院长或者庭长指定审判员一"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_219",
+      "question": "中华人民共和国民事诉讼法的第二百一十九条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第二百一十九条"
+      ],
+      "expected_answer_contains": [
+        "最高人民检察院对各级人民法院已经发生法律"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国劳动合同法_44",
+      "question": "中华人民共和国劳动合同法的第四十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国劳动合同法_第四十四条"
+      ],
+      "expected_answer_contains": [
+        "有下列情形之一的，劳动合同终止：\n（一）"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_128",
+      "question": "中华人民共和国刑法的第一百二十八条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百二十八条"
+      ],
+      "expected_answer_contains": [
+        "违反枪支管理规定，非法持有、私藏枪支、弹"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_384",
+      "question": "中华人民共和国刑法的第三百八十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第三百八十四条"
+      ],
+      "expected_answer_contains": [
+        "国家工作人员利用职务上的便利，挪用公款归"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_42",
+      "question": "中华人民共和国民事诉讼法的第四十二条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第四十二条"
+      ],
+      "expected_answer_contains": [
+        "人民法院审理下列民事案件，不得由审判员一"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_387",
+      "question": "中华人民共和国刑法的第三百八十七条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第三百八十七条"
+      ],
+      "expected_answer_contains": [
+        "国家机关、国有公司、企业、事业单位、人民"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国监狱法_114",
+      "question": "中华人民共和国监狱法的第一百一十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国监狱法_第一百一十四条"
+      ],
+      "expected_answer_contains": [
+        "未成年犯管教所应当加强同未成年犯的监护人"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_208",
+      "question": "中华人民共和国民事诉讼法的第二百零八条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第二百零八条"
+      ],
+      "expected_answer_contains": [
+        "人民法院受理申请后，经审查，符合法律规定"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国监狱法_31",
+      "question": "中华人民共和国监狱法的第三十一条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国监狱法_第三十一条"
+      ],
+      "expected_answer_contains": [
+        "监狱依据人民法院的生效判决、裁定、决定对"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_262",
+      "question": "中华人民共和国刑法的第二百六十二条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第二百六十二条"
+      ],
+      "expected_answer_contains": [
+        "之二　组织未成年人进行盗窃、诈骗、抢夺、"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国劳动合同法_38",
+      "question": "中华人民共和国劳动合同法的第三十八条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国劳动合同法_第三十八条"
+      ],
+      "expected_answer_contains": [
+        "用人单位有下列情形之一的，劳动者可以解除"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国劳动合同法_1",
+      "question": "中华人民共和国劳动合同法的第一条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国劳动合同法_第一条"
+      ],
+      "expected_answer_contains": [
+        "为了完善劳动合同制度，明确劳动合同双方当"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国社会救助法_74",
+      "question": "中华人民共和国社会救助法的第七十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国社会救助法_第七十四条"
+      ],
+      "expected_answer_contains": [
+        "拒不履行社会救助管理部门或者乡镇人民政府"
+      ],
+      "category": "社会保障"
+    },
+    {
+      "id": "div_中华人民共和国劳动合同法_34",
+      "question": "中华人民共和国劳动合同法的第三十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国劳动合同法_第三十四条"
+      ],
+      "expected_answer_contains": [
+        "用人单位发生合并或者分立等情况，原劳动合"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_275",
+      "question": "中华人民共和国民事诉讼法的第二百七十五条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第二百七十五条"
+      ],
+      "expected_answer_contains": [
+        "在中华人民共和国领域内没有住所的外国人、"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_215",
+      "question": "中华人民共和国民事诉讼法的第二百一十五条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第二百一十五条"
+      ],
+      "expected_answer_contains": [
+        "人民法院应当自收到再审申请书之日起三个月"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_139",
+      "question": "中华人民共和国民事诉讼法的第一百三十九条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第一百三十九条"
+      ],
+      "expected_answer_contains": [
+        "人民法院审理民事案件，应当在开庭三日前通"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_256",
+      "question": "中华人民共和国刑法的第二百五十六条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第二百五十六条"
+      ],
+      "expected_answer_contains": [
+        "在选举各级人民代表大会代表和国家机关领导"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国社会救助法_14",
+      "question": "中华人民共和国社会救助法的第十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国社会救助法_第十四条"
+      ],
+      "expected_answer_contains": [
+        "国家建立健全分层分类的社会救助体系，科学"
+      ],
+      "category": "社会保障"
+    },
+    {
+      "id": "div_中华人民共和国监狱法_102",
+      "question": "中华人民共和国监狱法的第一百零二条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国监狱法_第一百零二条"
+      ],
+      "expected_answer_contains": [
+        "监狱根据罪犯劳动能力、身体健康状况等个人"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_170",
+      "question": "中华人民共和国刑法的第一百七十条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百七十条"
+      ],
+      "expected_answer_contains": [
+        "伪造货币的，处三年以上十年以下有期徒刑，"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_95",
+      "question": "中华人民共和国刑法的第九十五条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第九十五条"
+      ],
+      "expected_answer_contains": [
+        "本法所称重伤，是指有下列情形之一的伤害："
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_205",
+      "question": "中华人民共和国刑法的第二百零五条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第二百零五条"
+      ],
+      "expected_answer_contains": [
+        "虚开增值税专用发票或者虚开用于骗取出口退"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_280",
+      "question": "中华人民共和国刑法的第二百八十条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第二百八十条"
+      ],
+      "expected_answer_contains": [
+        "之二　盗用、冒用他人身份，顶替他人取得的"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_290",
+      "question": "中华人民共和国刑法的第二百九十条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第二百九十条"
+      ],
+      "expected_answer_contains": [
+        "聚众扰乱社会秩序，情节严重，致使工作、生"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国刑法_123",
+      "question": "中华人民共和国刑法的第一百二十三条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国刑法_第一百二十三条"
+      ],
+      "expected_answer_contains": [
+        "对飞行中的航空器上的人员使用暴力，危及飞"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_186",
+      "question": "中华人民共和国民事诉讼法的第一百八十六条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第一百八十六条"
+      ],
+      "expected_answer_contains": [
+        "人民法院在依照本章程序审理案件的过程中，"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国民事诉讼法_179",
+      "question": "中华人民共和国民事诉讼法的第一百七十九条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国民事诉讼法_第一百七十九条"
+      ],
+      "expected_answer_contains": [
+        "第二审人民法院审理上诉案件，可以进行调解"
+      ],
+      "category": "民事"
+    },
+    {
+      "id": "div_中华人民共和国监狱法_50",
+      "question": "中华人民共和国监狱法的第五十条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国监狱法_第五十条"
+      ],
+      "expected_answer_contains": [
+        "监狱提出减刑、假释建议，应当经监狱减刑假"
+      ],
+      "category": "刑事"
+    },
+    {
+      "id": "div_中华人民共和国社会救助法_54",
+      "question": "中华人民共和国社会救助法的第五十四条主要规定了什么内容？",
+      "expected_articles": [
+        "中华人民共和国社会救助法_第五十四条"
+      ],
+      "expected_answer_contains": [
+        "建立和完善社会力量参与社会救助机制，加强"
+      ],
+      "category": "社会保障"
+    }
+  ]
+}
